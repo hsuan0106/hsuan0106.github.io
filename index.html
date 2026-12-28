@@ -297,7 +297,7 @@ function panel(){
     ex=`<label for="cols">排數</label><select id="cols">${op(S.cols,[5,6,7,8])}</select><label for="rows">每排人數</label><select id="rows">${op(S.rows,[5,6,7])}</select>`}
   if(t===1&&plots[i].r)ex=coord();
   const zs=()=>[0,1,2,3,4,5,6].map(z=>pick(z,zoneName(z))).join('');if(t===3)ex=zs();
-  if(t===7)ex=STU?(S.own.k==='m'?coord():S.own.k==='z'?zs():'<input id="dist" autocomplete="off" aria-label="距離"> 單位'):'<input id="ownq" maxlength="100" autocomplete="off" aria-label="題目" placeholder="(3,8) 向右移 3 單位，新的點是多少？"><button class="main" id="ownans">利歐回答</button><button id="ownask">出題給大家</button>';
+  if(t===7)ex=STU?(S.own.k==='m'||S.own.c==='p'?coord():S.own.k==='z'?zs():S.own.k==='t'&&S.own.c!=='n'?'<textarea id="idea" rows="3" maxlength="100" aria-label="你的答案"></textarea>':'<input id="dist" autocomplete="off" aria-label="距離"> 單位'):'<input id="ownq" maxlength="100" autocomplete="off" aria-label="題目" placeholder="(3,8) 向右移 3 單位，新的點是多少？"><button class="main" id="ownans">利歐回答</button><button id="ownask">出題給大家</button>';
   if(t===6)ex=STU?'<textarea id="idea" rows="4" maxlength="100" aria-label="你的想法"></textarea>'+(SR?'<button id="ideaMic">用說的</button>':''):'<input id="newq" maxlength="200" autocomplete="off" aria-label="要問的問題" placeholder="你覺得哪裡最容易弄錯？"><button class="main" id="askit">發問</button>';
   if(t===4){const h=S.hunt,left=4-h.dug.filter(d=>d.hit).length,end=!left||h.open;
     ask=end?`尋寶結束。<br><span class="cx">黃隊 ${h.pts[0]} 個</span>，<span class="cy">藍隊 ${h.pts[1]} 個</span>。`:`輪到 <b class="${h.turn?'cy':'cx'}">${h.turn?'藍':'黃'}隊</b> 說坐標。<br>還有 ${left} 個寶藏，都在 −5 到 5 的格子點上。`;
@@ -353,7 +353,7 @@ $('check').onclick=()=>{
 $('reveal').onclick=()=>{
   if(S.tab===4){const h=S.hunt;if(h.open||h.dug.filter(d=>d.hit).length===4){S.hunt=newHunt();msg=''}else h.open=true;go();return}
   if(S.tab===5){const q=says[S.i[5]];shown=true;leo('point');msg=`<b class="${q.ok?'cx':'cr'}">這句話${q.ok?'正確':'不正確'}。</b>${q.w}`;go();return}
-  if(S.tab===7){shown=true;leo('point');msg=`<b class="cx">${want()}。</b>`+ownWhy(S.own);talk('答案是 '+want()+'。');go();return}
+  if(S.tab===7){shown=true;leo('point');if(want()){msg=`<b class="cx">${want()}。</b>`+ownWhy(S.own);talk('答案是 '+want()+'。')}else{msg='這題的答案，請老師說明。';talk('這題的答案，請老師說明。')}go();return}
   shown=true;leo('point');msg=(S.tab===3?`<b class="cx">${zoneName(target())}。</b>`:`<b class="cx">${pt(...target())}。</b>`)+explain();go()};
 $('extra').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.z&&!shown){ans=+b.dataset.z;msg='';go();$('extra').querySelector(`[data-z="${ans}"]`).focus()}
@@ -395,7 +395,8 @@ window.speechSynthesis?.getVoices();
 const nowVoice=()=>allZh().find(v=>v.name===S.vname)||zhVoices()[0];
 const inside=()=>allZh().find(v=>v.localService&&!/online/i.test(v.name));
 let hush=0;
-function talk(t,read=t){lastSay=read;clearTimeout(quiet);$('words').className='';$('words').innerHTML=pretty(esc(t));$('bub').hidden=false;
+let hold=null;
+function talk(t,read=t){if(hold){hold.push([t,read]);return}lastSay=read;clearTimeout(quiet);$('words').className='';$('words').innerHTML=pretty(esc(t));$('bub').hidden=false;
   if($('menu').hidden)quiet=setTimeout(()=>$('bub').hidden=true,6000);
   if(!STU&&voiceOn&&window.speechSynthesis){sayIt(read)}}
 /* 出聲：點過畫面才准出聲；線上聲音沒反應就改用電腦內建的聲音 */
@@ -451,13 +452,24 @@ const waitFor=ms=>{after=ms;awake=Date.now()+ms+(voiceOn?20000:0);mic()};
 const joined=c=>(part&&Date.now()-partAt<12000?part+'，':'')+c;
 const softOk=c=>{const t=c.replace(/[，,。！!？?\s]/g,''),q=parseQ(joined(c));return q&&!q.err||/^(看|公布)?答案$|^[上下]一題$|^再說一次$|^為什麼$|^停$/.test(t)};
 /* 聽到一句話：先看是不是題目；只說了一半就等你說完 */
-function heard(c){const all=joined(c),q=parseQ(all);menu(false);awake=0;after=0;
-  if(q&&!/出題|考考?大家|考同學|發問/.test(c)){const ask=expect==='q';part='';expect='';tries=0;ownGo(all,!ask);mic();return}
-  const has=pairOf(all)||/原點/.test(all)&&!ASKS.test(all);if(has){part=all;partAt=Date.now()}
+function heard(c){const t=c.replace(/[，,。！!？?\s]/g,'');menu(false);awake=0;after=0;
+  if(expect==='y'){const go2=pend;expect='';pend=null;if(/^(對|是|好|要|嗯|可以|沒錯|yes|ok)/i.test(t)&&t.length<6){go2&&go2();mic();return}if(/^(不|沒有|算了)/.test(t)&&t.length<6){talk('好。');mic();return}}
+  if(expect==='t'){expect='';const n=secondsIn(c);if(n){countdown(n);talk(`好，${mmss(n)}，開始。`);mic();return}if(/開始|往上/.test(t)){countUp();talk('開始計時。');mic();return}}
+  if(expect&&/^(不用|取消|算了|沒事)/.test(t)){expect='';tries=0;part='';endPreview();talk('好，那先不出題。');mic();return}
+  /* 一次說兩件事 */
+  const bits=c.split(/然後再?|接著|順便|並且/).map(x=>x.replace(/^[，,\s]+|[，,\s]+$/g,'')).filter(Boolean);
+  const timed=bits.slice(1).some(b=>secondsIn(b)||/計時|倒數/.test(b));
+  if(bits.length>1&&(timed||!parseQ(joined(c))&&!expect)){const got=hold=[],b0=joined(bits[0]),ask=expect==='q'&&parseQ(b0);part='';tries=0;
+    try{if(ask){expect='';ownGo(b0,false)}else command(bits[0]);bits.slice(1).forEach(b=>command(b))}finally{hold=null}
+    if(got.length)talk(got.map(g=>g[0].replace(/[。]?$/,'。')).join(''),got.map(g=>(g[1]===undefined?g[0]:g[1]).replace(/[。？?]?$/,m=>m||'。')).join(''));mic();return}
+  const all=joined(c),q=parseQ(all);
+  if(q&&!/出.{0,2}題|考考?大家|考同學|發問/.test(c)){if(q.err)endPreview();const ask=expect==='q';part='';expect='';tries=0;ownGo(all,!ask);mic();return}
+  const rest=all.replace(/[\d零一二兩三四五六七八九十百負點又分之逗號，,、.()（）\s\/−-]/g,''),has=(pairOf(all)||/原點/.test(all)&&!ASKS.test(all))&&rest.length<5;if(has){part=all;partAt=Date.now()}
   if(has&&(expect||![0,1,2,4].includes(S.tab)||shown)){waitFor(12000);awake=Date.now()+12000;after=0;clearTimeout(quiet);$('words').className='';$('words').textContent=all+'，然後呢？';$('bub').hidden=false;leo('listen');mic();return}
-  if(expect){const t=c.replace(/\s/g,'');if(/不用|取消|算了/.test(t)){expect='';tries=0;part='';talk('好，那先不出題。');return}
-    if(++tries<3&&!/(下|上)一題|看答案|停/.test(t)){waitFor(15000);talk('題目我沒聽清楚，再說一次好嗎？');return}expect='';tries=0}
-  command(c);mic()}
+  if(expect){const known=/^(看答案|[上下]一題|停|再說一次)$/.test(t)||/倒數|計時|\d組/.test(t);
+    if(!known&&expect==='q'&&t.length>=6){expect='';tries=0;part='';freeQ(all);mic();return}
+    if(!known&&++tries<3){waitFor(15000);talk('題目我沒聽清楚，再說一次好嗎？');mic();return}expect='';tries=0}
+  const mark=PREV;command(c);if(mark&&PREV===mark)endPreview();mic()}
 function startMic(){if(ear)return;const r=hear(true,(t,alts=[t])=>{const named=alts.find(a=>NAME.test(a));
     if(talking){if(!named||NAME.test(lastSay))return;hush++;talking=false;speechSynthesis.cancel()}
     if(named){const m=named.match(NAME),c=named.slice(m.index+m[0].length).replace(/^[，,。！!？? ]+/,'');
@@ -468,7 +480,7 @@ function startMic(){if(ear)return;const r=hear(true,(t,alts=[t])=>{const named=a
   if(!r)return;
   /* 正在聽你說的時候，把聽到的字即時顯示出來 */
   const base=r.onresult;r.interimResults=true;r.onresult=e=>{let t='';for(let k=e.resultIndex||0;k<e.results.length;k++)t+=e.results[k][0].transcript;
-    if($('heardS'))$('heardS').textContent=t;else if(!talking&&(Date.now()<awake||NAME.test(t))&&$('menu').hidden){clearTimeout(quiet);$('words').className='';$('words').textContent=t+'…';$('bub').hidden=false;quiet=setTimeout(()=>$('bub').hidden=true,5000);if(Date.now()<awake)awake=Math.max(awake,Date.now()+4000)}
+    if($('heardS'))$('heardS').textContent=t;else if(!talking&&(Date.now()<awake||NAME.test(t))&&$('menu').hidden){const nm=t.match(NAME);if(Date.now()<awake||nm)preview(nm?t.slice(nm.index+nm[0].length).replace(/^[，,。\s]+/,''):t);clearTimeout(quiet);$('words').className='';$('words').textContent=t+'…';$('bub').hidden=false;quiet=setTimeout(()=>$('bub').hidden=true,5000);if(Date.now()<awake)awake=Math.max(awake,Date.now()+4000)}
     base(e)};
   rec=r;ear=true;S.mic=true;save();mic();let bad=false;
   r.onerror=e=>{const m=micErr(e.error);if(m){bad=true;talk(m)}};
@@ -479,12 +491,30 @@ document.addEventListener('visibilitychange',()=>{if(rec)try{document.hidden?rec
 setInterval(()=>{if(ear)mic()},1000);
 
 /* ===== 老師隨口出題：平移、倒推、象限、到軸的距離 ===== */
+/* 其他算得出來的題目：回傳 t 題目、r 答案、w 說明、c 作答方式、p 要畫的點（h 表示第二點是答案） */
+function solve(t){const N='-?\\d+(?:又\\d+\\/\\d+|\\/\\d+|\\.\\d+)?',ps=[...t.matchAll(new RegExp('('+N+')\\s*(?:[,，、]|逗號)\\s*('+N+')','g'))].map(m=>[val(m[1]),val(m[2])]),fr=/\d\/\d/.test(t)||undefined;
+  if(ps.flat().some(v=>!Number.isFinite(v)||Math.abs(v)>50))return null;const F=fn=>withF({fr},fn),mk=o=>({k:'t',fr,...o}),[a,b]=ps,x=/x\s*軸|橫軸/i.test(t),y=/y\s*軸|縱軸/i.test(t);
+  const Z=t.match(/第?([1-4])象限/),dx=t.match(new RegExp('[xX橫]\\s*軸的?距離(?:是|為|等於)?\\s*('+N+')')),dy=t.match(new RegExp('[yY縱]\\s*軸的?距離(?:是|為|等於)?\\s*('+N+')'));
+  if(Z&&dx&&dy){const z=Z[1]-1,h=Math.abs(val(dx[1])),v=Math.abs(val(dy[1])),q=[z===0||z===3?v:-v,z<2?h:-h];return F(()=>mk({t:`P 點在第${Q[z]}象限，到 x 軸的距離是 ${f(h)}，到 y 軸的距離是 ${f(v)}，P 點的坐標是多少？`,r:pt(...q),c:'p',p:[q],h2:1,w:`到 y 軸的距離看 x 坐標，到 x 軸的距離看 y 坐標。第${Q[z]}象限的 x 坐標是${z===0||z===3?'正':'負'}的，y 坐標是${z<2?'正':'負'}的。`}))}
+  if(a&&b&&ps.length===2){const A=F(()=>pt(...a)),B=F(()=>pt(...b));
+    if(/相同|[一1]樣|同[一1]?個?點/.test(t))return mk({t:`${A} 和 ${B} 是同一個點嗎？`,r:same(a,b)?'是':'不是',c:'',p:ps,w:same(a,b)?'兩個坐標都一樣。':'坐標不一樣，就是不同的點。'});
+    if(/怎麼|如何|走到|移到|移動/.test(t)&&!same(a,b))return F(()=>mk({t:`從 ${A} 要怎麼走到 ${B}？`,r:plain(dirs(b[0]-a[0],b[1]-a[1])),c:'',p:ps,w:'左右看 x 坐標差多少，上下看 y 坐標差多少。'}));
+    if(/距離|相距|多遠|差幾/.test(t)){if(a[0]!==b[0]&&a[1]!==b[1])return{err:'這兩點不在同一條水平線或鉛直線上，要用國二的畢氏定理才能算。'};const k=a[1]===b[1]?0:1;return F(()=>mk({t:`${A} 和 ${B} 的距離是多少？`,r:f(Math.abs(b[k]-a[k])),c:'n',p:ps,w:`${k?'x':'y'} 坐標一樣，所以只要看 ${k?'y':'x'} 坐標相差多少。`}))}}
+  if(a&&ps.length===1){const A=F(()=>pt(...a));
+    if(/對稱|鏡射/.test(t)){const o=/原點/.test(t),q=o?[-a[0]||0,-a[1]||0]:x&&!y?[a[0],-a[1]||0]:y&&!x?[-a[0]||0,a[1]]:null;if(!q)return{err:'要對 x 軸、y 軸，還是對原點對稱？'};return F(()=>mk({t:`${A} 對${o?'原點':x?' x 軸':' y 軸'}對稱的點是什麼？`,r:pt(...q),c:'p',p:[a,q],h:1,w:o?'兩個坐標都變號。':x?'x 坐標不變，y 坐標變號。':'y 坐標不變，x 坐標變號。'}))}
+    if(/對調|交換|互換|顛倒/.test(t))return F(()=>mk({t:`${A} 的兩個坐標對調，會變成哪一個點？`,r:pt(a[1],a[0]),c:'p',p:[a,[a[1],a[0]]],h:1,w:a[0]===a[1]?'兩個數一樣，對調還是同一個點。':'順序不同，就是不同的點。'}));
+    const X=/x\s*[坐座]標|橫[坐座]標/i.test(t),Y=/y\s*[坐座]標|縱[坐座]標/i.test(t);
+    if(X!==Y&&/多少|什麼|幾/.test(t)&&!/[左右上下]/.test(t))return F(()=>mk({t:`${A} 的 ${X?'x':'y'} 坐標是多少？`,r:f(a[X?0:1]),c:'n',p:[a],w:X?'前面的數是 x 坐標。':'後面的數是 y 坐標。'}))}
+  return null}
 function parseQ(raw){
-  let t=digits(raw.replace(/([一二兩三四五六七八九十\d]+)個半/g,'$1點五').replace(/半個?(?=單位|格)/g,'二分之一').replace(/有一點(?=[\s(（負])|[一兩]個點|[這那某]個?點/g,'點').replace(/一個/g,'').replace(/豆號|逗點|都好/g,'逗號').replace(/減/g,'負')),d=[0,0],up=null,n=0;
-  const word=/向|往|朝|移|走/.test(t);
+  let t=noT(digits(raw.replace(/([一二兩三四五六七八九十\d]+)個半/g,'$1點五').replace(/半個?(?=單位|格)/g,'二分之一').replace(/有一點(?=[\s(（負])|[一兩]個點|[這那某]個?點/g,'點').replace(/一個/g,'').replace(/豆號|逗點|都好|都號/g,'逗號').replace(/減/g,'負'))),d=[0,0],up=null,n=0;
+  const word=/向|往|朝|移|走/.test(t),sv=solve(t);if(sv)return sv;
+  /* 「改成向左移五單位」「換成二逗號三」：改目前這一題 */
+  const edit=/改成|換成|改為|變成(?!多少|什麼|哪)/.test(raw)&&S.own&&S.own.k==='m'&&S.tab===7&&!S.own.back;
   t=t.replace(/(左|右|上|下)(?:方|邊|面)?(?:平移|移動|移到|移了|移|走了|走|到|了)*\s*(\d+又\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)(?!\s*[題組\d.\/又])/g,(m,w,k)=>{n++;if(up===null)up=/[上下]/.test(w);k=val(k);d[/[左右]/.test(w)?0:1]+=/[左下]/.test(w)?-k:k;return' ; '});
   const N='(-?\\d+(?:又\\d+\\/\\d+|\\/\\d+|\\.\\d+)?)',m=t.match(new RegExp(N+'\\s*(?:[,，、和跟點\\s]|逗號)+\\s*'+N))||t.match(new RegExp(N+'(?=-)'+N))||t.match(/(?:^|[^\d.\/又])(-?\d)(\d)(?![\d.\/又])/);
   let a=m?[val(m[1]),val(m[2])]:/原點/.test(t)?[0,0]:null;
+  if(edit&&n&&!a)a=[...S.own.a];if(edit&&!n&&a){d=[...S.own.d];up=S.own.up;n=1}
   if(n&&word&&!a&&S.own&&S.own.k==='m'&&S.tab===7&&shown)a=S.own.back?S.own.a:ownEnd(S.own);
   if(!a)return null;if([...a,...d].some(v=>!Number.isFinite(v)))return{err:'分母不能是 0。'};const fr=/\d\/\d/.test(digits(raw))||/半個?(單位|格)/.test(raw)||(n&&!m&&S.own&&S.own.fr)||undefined,big=[...a,...d].some(v=>Math.abs(v)>50);if(big)return{err:'數字太大了，請用 50 以內的。'};
   const R1=v=>Math.round(v*1e10)/1e10;
@@ -494,42 +524,50 @@ function parseQ(raw){
   if(/象限|哪.{0,2}軸|在哪/.test(t))return{k:'z',a,fr};
   return null}
 const ownEnd=q=>[0,1].map(k=>Math.round((q.a[k]+q.d[k])*1e10)/1e10);
-const ownAns=q=>withF(q,()=>q.k==='m'?pt(...(q.back?q.a:ownEnd(q))):q.k==='z'?zoneName(zone(...q.a)):f(Math.abs(q.a[q.ax==='x'?1:0])));
-const ownR=q=>Math.max(6,...[...q.a,...(q.k==='m'?ownEnd(q):[])].map(v=>Math.ceil(Math.abs(v))));
+const ownAns=q=>q.k==='t'?q.r||'':q.k==='p'?'':withF(q,()=>q.k==='m'?pt(...(q.back?q.a:ownEnd(q))):q.k==='z'?zoneName(zone(...q.a)):f(Math.abs(q.a[q.ax==='x'?1:0])));
+const ownR=q=>Math.max(6,...[...(q.k==='t'?(q.p||[]).flat():q.a),...(q.k==='m'?ownEnd(q):[])].map(v=>Math.ceil(Math.abs(v))));
 const ownAsk=q=>withF(q,()=>ownAsk_(q)),ownWhy=q=>withF(q,()=>ownWhy_(q)),ownDraw=q=>withF(q,()=>ownDraw_(q));
-function ownAsk_(q){if(q.k==='z')return`<b>${cpt(...q.a)}</b> 在哪裡？`;if(q.k==='n')return`<b>${cpt(...q.a)}</b> 到 ${q.ax} 軸的距離是多少？`;
+function ownAsk_(q){if(q.k==='t')return esc(q.t);if(q.k==='p')return`<b>${cpt(...q.a)}</b> …`;if(q.k==='z')return`<b>${cpt(...q.a)}</b> 在哪裡？`;if(q.k==='n')return`<b>${cpt(...q.a)}</b> 到 ${q.ax} 軸的距離是多少？`;
   return q.back?`E 點${dirs(...q.d)}，到 <b>F ${cpt(...ownEnd(q))}</b>。<br>E 點在哪裡？`:`<b>A ${cpt(...q.a)}</b> ${dirs(...q.d)}，到 B 點。<br>B 點在哪裡？`}
-function ownWhy_(q){const e=q.k==='m'&&ownEnd(q),z=zone(...q.a);
+function ownWhy_(q){if(q.k==='t')return q.w?esc(q.w):'';if(q.k==='p')return'';const e=q.k==='m'&&ownEnd(q),z=zone(...q.a);
   if(q.k==='n')return q.ax==='x'?`到 x 軸要看上下，也就是 y 坐標 ${f(q.a[1])} 的絕對值。`:`到 y 軸要看左右，也就是 x 坐標 ${f(q.a[0])} 的絕對值。`;
   if(q.k==='z')return z===6?'兩個坐標都是 0。':z>3?`${z===4?'y':'x'} 坐標是 0，所以不屬於任何象限。`:`符號是 ${signs[z]}。`;
   const row=(n,c,a,d,r)=>`<br><span class="${c}">${n} 坐標：${d?`${f(a)}${d<0?'−':'＋'}${f(Math.abs(d))}＝${f(r)}`:f(r)+'，沒有改變'}</span>`;
   return q.back?'從 F 往反方向走回去。'+row('x','cx',e[0],-q.d[0],q.a[0])+row('y','cy',e[1],-q.d[1],q.a[1]):row('x','cx',q.a[0],q.d[0],e[0])+row('y','cy',q.a[1],q.d[1],e[1])}
-function ownDraw_(q){const y='var(--x)',w='#ffffff';
+function ownDraw_(q){const y='var(--x)',w='#ffffff';if(q.k==='p')return dot(q.a,w,pt(...q.a));if(q.k==='t')return(q.p||[]).map((a,k)=>dot(a,k&&q.h?y:w,k&&q.h&&!shown?'':pt(...a))).filter((v,k)=>!(k&&q.h&&!shown)).join('');
   if(q.k==='m'){const e=ownEnd(q),[from,to,A,Z]=q.back?[e,q.a,'F ','E ']:[q.a,e,'A ','B '];const l=from[0]===to[0]?undefined:from[0]<to[0],side=(p,v)=>v===undefined||Math.abs(p[0]*U)>170?undefined:v;return (shown?way(from,to,q.up):'')+dot(from,w,A+pt(...from),0,side(from,l))+(shown?dot(to,y,Z+pt(...to),1.7,side(to,l===undefined?l:!l)):'')}
   const o=q.a;if(q.k==='n')return(shown?leg(q.ax==='x'?[o[0],0]:[0,o[1]],o,q.ax==='x'?'var(--y)':y):'')+dot(o,w,pt(...o));
   return(shown?way([0,0],o):'')+dot(o,shown?y:w,pt(...o))}
-function ownGo(raw,tell){const q=raw.trim()&&parseQ(raw);
+function ownGo(raw,tell){const q=typeof raw==='string'?raw.trim()&&parseQ(raw):raw;PREV=null;
   if(!q||q.err){leo('oops');talk(q&&q.err||'這題我還不會。可以說：三逗號八，向右移三單位，新的點是多少。');return}
   S.own=q;S.on=++S.cnt;S.tab=7;L.show=false;L.hid.clear();ans=null;shown=!!tell;if(!clock)$('clock').hidden=true;
-  msg=tell?`<b class="cx">${ownAns(q)}。</b>`+ownWhy(q):'';go();
+  msg=tell&&ownAns(q)?`<b class="cx">${ownAns(q)}。</b>`+ownWhy(q):'';go();
   if(tell){follow7=Date.now();leo('point');const A=ownAns(q),h=pickOne(['我看看喔。','嗯，','好，','']);
     if(q.k==='m'){const e=ownEnd(q),w=withF(q,()=>[q.d[0]&&`${q.d[0]>0?'向右':'向左'} ${f(Math.abs(q.d[0]))}，x 坐標變成 ${f(e[0])}`,q.d[1]&&`${q.d[1]>0?'向上':'向下'} ${f(Math.abs(q.d[1]))}，y 坐標變成 ${f(e[1])}`].filter(Boolean).join('。'));
       const line=(q.back?'原來的點是 ':'新的點是 ')+A+'。';talk(line,q.back?h+'反過來走回去就好。'+line:h+w+'。所以'+line)}
+    else if(q.k==='t')talk(A?(/^[(\d−向]/.test(A)?'答案是 ':'')+A+'。':'這題寫上去了。',A?h+plain(ownWhy(q))+'所以答案是 '+A+'。':undefined);
     else if(q.k==='z')talk('在'+A+'。',h+(zone(...q.a)<4?'先看正負。':'有一個坐標是 0。')+'所以在'+A+'。');else talk('距離是 '+A+'。',h+`到 ${q.ax} 軸，要看 ${q.ax==='x'?'y':'x'} 坐標。距離是 ${A}。`)}
   else talk('請大家回答。','換大家想想看。'+plain(ownAsk(q)))}
 
 /* 口令 */
 const D='零一二三四五六七八九';
 const digits=s=>s.replace(/兩/g,'二').replace(/[零一二三四五六七八九]?十[一二三四五六七八九]?/g,m=>{const[a,b]=m.split('十');return String((a?D.indexOf(a):1)*10+(b?D.indexOf(b):0))}).replace(/[零一二三四五六七八九]/g,c=>D.indexOf(c)).replace(/(\d)\s*點\s*(\d)/g,'$1.$2').replace(/([½⅓⅔¼¾])/g,(m,c,i,a)=>(/\d/.test(a[i-1]||'')?'又':'')+{'½':'1/2','⅓':'1/3','⅔':'2/3','¼':'1/4','¾':'3/4'}[c]).replace(/(\d+)\s*分之\s*(\d+)/g,'$2/$1').replace(/(\d)\s*又\s*(\d+\/)/g,'$1又$2').replace(/[負−－]\s*/g,'-');
-const pairOf=s=>{const m=digits(s).match(/-?\d+(?:\.\d+)?/g);if(!m)return null;if(m.length===2)return m.map(Number);
+/* 時間、組別裡的數字不是坐標 */
+const noT=s=>s.replace(/第?\s*\d+\s*[組題次]|[難單]\s*1點|\d+(\.\d+)?\s*(分鐘半?|分半|分|秒鐘?|個?小時)/g,' ');
+const pairOf=s=>{const m=noT(digits(s)).match(/-?\d+(?:\.\d+)?/g);if(!m)return null;if(m.length===2)return m.map(Number);
   const one=m.length===1&&m[0].match(/^(-?\d)(\d)$/);return one?[+one[1],+one[2]]:null};
-let clock=0,end=0;
+let clock=0,end=0,total=0,upAt=0,held2=0;
 /* 倒數：投影和學生手機都用這個；結束只提醒，不會自動停止作答 */
 function showClock(until,fresh){clearInterval(clock);clock=0;end=until;const c=$('clock');c.className=fresh?'start':'';
-  const tick=()=>{const k=Math.max(0,Math.ceil((end-Date.now())/1000));c.hidden=false;c.textContent=k?Math.floor(k/60)+':'+String(k%60).padStart(2,'0'):'時間到';
+  total=Math.round((until-Date.now())/1000);upAt=0;held2=0;const told={};
+  const tick=()=>{const k=Math.max(0,Math.ceil((end-Date.now())/1000));c.hidden=false;if(!STU)for(const[n,min,w]of[[60,110,'剩一分鐘。'],[10,25,'剩十秒。']])if(k===n&&total>=min&&!told[n]){told[n]=1;if(!talking)talk(w)}
+    c.textContent=k?Math.floor(k/60)+':'+String(k%60).padStart(2,'0'):'時間到';
     if(k<=10&&k)c.className='hurry';if(!k){clearInterval(clock);clock=0;end=0;c.className='over';btn();if(!STU){beep();talk('時間到！')}}};
   clock=setInterval(tick,200);tick();btn()}
-function stopClock(){clearInterval(clock);clock=0;end=0;$('clock').hidden=true;btn()}
+/* 碼表：往上數 */
+const mmss=k=>(k>=60?`${Math.floor(k/60)} 分`:'')+(k%60||k<60?`${k>=60?' ':''}${k%60} 秒`:'');
+function countUp(from=0){clearInterval(clock);end=0;held2=0;upAt=Date.now()-from*1000;const c=$('clock');c.className='start';const tick=()=>{const k=Math.floor((Date.now()-upAt)/1000);c.hidden=false;c.textContent=Math.floor(k/60)+':'+String(k%60).padStart(2,'0')};clock=setInterval(tick,200);tick();btn();push()}
+function stopClock(){upAt=0;clearInterval(clock);clock=0;end=0;$('clock').hidden=true;btn()}
 const btn=()=>$('tgo').textContent=clock?'停止':'開始';
 let audio=null;function beep(hz=[880,880,880],gap=.35){try{audio||=new AudioContext();hz.forEach((h,k)=>{const t=k*gap;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=h;g.gain.value=.15;o.connect(g).connect(audio.destination);o.start(audio.currentTime+t);o.stop(audio.currentTime+t+.2)})}catch{}}
 function countdown(n){menu(false);n=Math.max(1,Math.min(3600,Math.round(n)));$('tmin').value=Math.floor(n/60);$('tsec').value=n%60;S.sec=n;save();try{audio||=new AudioContext();audio.resume()}catch{}showClock(Date.now()+n*1000,true);push()}
@@ -539,7 +577,67 @@ const press=(id,no)=>{const b=$(id);if(b.hidden||b.disabled){talk(no);return fal
 const tabs=[/座位|點名/,/描點|讀點/,/平移/,/象限/,/尋寶|寶藏/,/判斷/,/問問大家|自由/,/老師出題/];
 /* 觀念問題 */
 const ASKS=/什麼|怎麼|意思|特徵|特色|符號|正負|正的|負的|會變|改變|順序|哪個|為何|加還是減|介紹/;
+/* 從一句話找出時間長度（秒）；沒有就回 0 */
+function secondsIn(raw){const d=digits(raw.replace(/([一二兩三四五六七八九十\d]+)個半/g,'$1點五').replace(/\s/g,'').replace(/半分鐘?/g,'三十秒').replace(/一刻鐘/g,'十五分鐘').replace(/半(個)?小時/g,'三十分鐘'));let k=0,m;
+  if(m=d.match(/(\d+(?:\.\d+)?)(?:分半|分鐘半)/))k+=+m[1]*60+30;else if(m=d.match(/(\d+(?:\.\d+)?)分/))k+=m[1]*60;if(m=d.match(/(\d+)秒/))k+=+m[1];else if(m=d.match(/\d分鐘?(\d{1,2})$/))k+=+m[1];if(m=d.match(/(\d+)(個)?小時/))k+=m[1]*3600;return Math.round(k)}
+function timing(raw,t){const n=secondsIn(raw),yes=w=>{talk(w);return true};if(/組/.test(t))return false;
+  if(/暫停/.test(t)){if(!clock)return yes('現在沒有在計時。');const u=upAt,k=u?(Date.now()-u)/1000:(end-Date.now())/1000;stopClock();$('clock').hidden=false;held2={u:!!u,k};push();return yes('好，先暫停。')}
+  if(/繼續/.test(t)&&held2){const h=held2;if(h.u)countUp(Math.round(h.k));else{showClock(Date.now()+h.k*1000);push()}return yes('繼續。')}
+  if(/(過了|花了|用了|經過)(多久|多少時間|幾分|幾秒)/.test(t))return yes(upAt?`過了 ${mmss(Math.floor((Date.now()-upAt)/1000))}。`:clock?`過了 ${mmss(Math.max(0,total-Math.ceil((end-Date.now())/1000)))}。`:'現在沒有在計時。');
+  if(/停|結束|關掉|取消|不用/.test(t)&&/計時|倒數|時間|碼表|鬧鐘/.test(t)||/^(停|停下來|停止|好了停)$/.test(t)){if(!clock&&!held2)return yes(t.length<5?'好。':'現在沒有在計時。');const w=upAt?`好，總共 ${mmss(Math.floor((Date.now()-upAt)/1000))}。`:'好，停下來了。';stopClock();held2=0;push();return yes(w)}
+  if(/(再|多|加|延長)/.test(t)&&clock&&n&&!upAt){showClock(Math.min(end+n*1000,Date.now()+36e5));push();return yes(`好，多加 ${mmss(n)}。`)}
+  if(/碼表|往上數|正數/.test(t)||/開始計時|幫我計時$|計時開始/.test(t)&&!n){countUp();return yes('開始計時。')}
+  if(n&&(/倒數|計時|定時|鬧鐘|提醒|叫我|時間到/.test(t)||/(分鐘|秒).*(後|開始|討論|想|作答|寫)/.test(t)||/(給|討論|想|休息|思考|作答).*(分鐘|秒)/.test(t)||/^[\d零一二兩三四五六七八九十半分鐘秒]+$/.test(t))){countdown(n);return yes(`好，${mmss(n)}，開始。`)}
+  if(/^(幫我)?(倒數|計時|設定?時間|設?計時器?|倒數計時)$/.test(t)){expect='t';waitFor(12000);return yes('要多久？')}
+  return false}
+
+/* 課本觀念，用關鍵字比對；前面的優先 */
+const FAQ=[[/誰.*(發明|想出|創)|笛卡兒|笛卡爾|坐標.*(由來|歷史)|怎麼來的/,'坐標平面的想法來自法國數學家笛卡兒，大約四百年前。'],
+[/為什麼.*(兩個|兩條|2個|2條)|一個數.*(夠|可以)/,'在一條線上，一個數就夠了。在平面上，要知道左右和上下，所以要兩個數。'],
+[/生活|用在哪|有什麼用|哪裡會用|為什麼要學/,'找位置都會用到，像電影院的座位、地圖、下棋的棋譜，還有電腦螢幕上的每一點。'],
+[/怎麼(描點|畫點|標點|找點|點)|描點.*(方法|步驟|怎麼)|如何描點/,'從原點出發。先看 x 坐標，往左或往右走；再看 y 坐標，往上或往下走。停下來的地方就是那個點。'],
+[/怎麼(讀點|讀坐標|看坐標|寫坐標)|讀點.*怎麼|坐標怎麼(寫|看|讀|找)/,'從這個點往 x 軸看，對到的數寫前面；再往 y 軸看，對到的數寫後面。'],
+[/先.*(左右|上下).*先|先走(哪|左右還是上下)|順序.*(走|移)|先走?(上下|左右)/,'先走左右或先走上下都可以，會到同一個點。但是寫坐標時，一定是左右寫前面。'],
+[/軸上.*(象限|屬於)|(坐標軸|軸).*第幾象限|原點.*象限/,'坐標軸上的點，還有原點，都不屬於任何象限。'],
+[/怎麼(判斷|看|知道|分).*象限|象限.*怎麼(判斷|看|分|記)/,'看正負號。正正是第一，負正是第二，負負是第三，正負是第四。有 0 就在軸上。'],
+[/(水平|平行x軸|橫)線.*(特徵|共同|一樣|坐標)|平行(於)?x軸/i,'同一條水平線上的點，y 坐標都一樣。'],[/(鉛直|鉛垂|垂直|直)線.*(特徵|共同|一樣|坐標)|平行(於)?y軸/i,'同一條鉛直線上的點，x 坐標都一樣。'],
+[/絕對值/,'絕對值就是到 0 的距離，不管正負。例如負三的絕對值是 3。'],[/單位長|一格.*多少|一單位/,'單位長是一格代表多少。兩條軸上，通常都用一樣長的格子。'],
+[/坐標平面.*(什麼|是|怎麼)|什麼.*坐標平面|直角坐標/,'兩條互相垂直、共用原點的數線，組成的平面就是直角坐標平面。水平的是 x 軸，鉛直的是 y 軸。'],
+[/坐標軸/,'坐標軸就是 x 軸和 y 軸。箭頭指的方向是正的。'],[/反(過來|推)|倒推|原來的點.*怎麼|回推/,'要找原來的點，就往反方向走回去。原本加的改成減，原本減的改成加。'],
+[/容易(錯|弄錯|搞混)|常見.*錯|要注意/,'最常錯三個地方：左右和上下寫反、正負號看錯，還有把軸上的點放到另一條軸。'],
+[/(今天|這節課|這個單元|這一課).*(學|教|重點)|重點(是什麼|整理)?$|複習一下/,'今天學四件事：用兩個數說位置、描點和讀點、點的平移，還有四個象限的正負號。'],
+[/二元一次.*圖形|方程式.*圖形/,'二元一次方程式的圖形是一條直線。找兩組解，描出兩個點，連起來就是了。']];
+/* 簡單四則運算 */
+function calc(t){const e=digits(t).replace(/^(請問|幫我算|算一下|計算)/,'').replace(/(等於|是)?(多少|幾)?[?？]?$/,'').replace(/加上?|\+|＋/g,' + ').replace(/減去?/g,' - ').replace(/乘以?|×|\*/g,' * ').replace(/除以|÷/g,' / '),m=e.match(/^(-?[\d.又\/]+) ([-+*\/]) (-?[\d.又\/]+)$/);if(!m)return'';
+  const a=val(m[1]),b=val(m[3]);if(!Number.isFinite(a)||!Number.isFinite(b))return'';if(m[2]==='/'&&!b)return'不能除以 0。';const v=m[2]==='+'?a+b:m[2]==='-'?a-b:m[2]==='*'?a*b:a/b,fr=/\d\/\d/.test(m[1]+' '+m[3])||m[2]==='/'&&v*1000%1!==0;return withF({fr},()=>`等於 ${f(v)}。`)}
+
+/* 利歐自己出題 */
+let lastMake='';
+function makeQ(t){const R=n=>Math.floor(Math.random()*n),I=()=>{let v=0;while(!v)v=R(13)-6;return v},hard=/難|小數|分數|挑戰/.test(t),kind=/倒推|原來|反推/.test(t)?'b':/平移|移動/.test(t)?'m':/象限/.test(t)?'z':/對稱/.test(t)?'s':/距離/.test(t)?'n':/再|另/.test(t)&&lastMake?lastMake:pickOne(['m','m','z','n','b']);lastMake=kind;
+  let q;do{const fr=/分數/.test(t)||hard&&!/小數/.test(t)&&R(2)?true:undefined,h=()=>I()+(hard?(fr?1/(2+R(3)):.5):0),a=kind==='z'&&!R(4)?pickOne([[I(),0],[0,I()]]):[hard?h():I(),I()];
+    if(kind==='z')q={k:'z',a,fr};else if(kind==='n')q={k:'n',a,ax:pickOne(['x','y']),fr};else if(kind==='s')q=solve(`${a.map(v=>fr?frac(v):v).join(',')} 對${pickOne(['x軸','y軸'])}對稱`);
+    else q={k:'m',a,d:[I(),R(3)?I():0],up:false,fr,back:kind==='b'?1:undefined}}while(!q||q.err||(q.k==='m'&&ownEnd(q).some(v=>Math.abs(v)>8))||JSON.stringify(q)===JSON.stringify(S.own));return q}
+
+/* 聽不懂時，猜最像的口令 */
+let pend=null;
+const near=t=>{const g=x=>{const a=[];for(let k=0;k<x.length-1;k++)a.push(x.slice(k,k+2));return a},A=g(t);let best=['',0];for(const c of HELP.flatMap(h=>h[1])){const b=c.replace(/[，,\s]/g,'');if(b.length>9)continue;const B=g(b),n=A.filter(x=>B.includes(x)).length,v=2*n/(A.length+B.length||1);if(v>best[1])best=[c,v]}return best[1]>=.45?best[0]:''};
+function unknown(raw){const c=near(raw.replace(/[，,。！!？?\s]/g,''));
+  if(c){pend=()=>command(c);expect='y';waitFor(9000);talk(`你是要「${c}」嗎？`);return}
+  leo('oops');if(raw.replace(/\s/g,'').length>=8){const x=raw;pend=()=>freeQ(x);expect='y';waitFor(9000);talk(`我聽到「${raw}」。`,'這個我不會。要把它當成題目，寫給大家看嗎？')}
+  else talk(`我聽到「${raw}」，這個我還不會。`,pickOne(['不好意思，這個我還不會。','抱歉，我沒聽懂，可以再說一次嗎？']))}
+/* 老師說什麼就寫什麼 */
+function freeQ(raw){const t=raw.trim().slice(0,90),ps=[...digits(t).matchAll(/(-?\d+(?:\.\d+)?)\s*(?:[,，、]|逗號)\s*(-?\d+(?:\.\d+)?)/g)].map(m=>[+m[1],+m[2]]).filter(a=>a.every(v=>Math.abs(v)<=50)).slice(0,2);
+  ownGo({k:'t',t:t.replace(/([負−-]?[\d.零一二三四五六七八九十]+)\s*逗號\s*([負−-]?[\d.零一二三四五六七八九十]+)/g,(m,a,b)=>`(${f(+digits(a))}, ${f(+digits(b))})`),r:'',c:'',p:ps},false)}
+
+/* 邊說邊把題目寫上黑板 */
+let PREV=null,prevT=0;
+function preview(c){c=c.replace(/(我|老師)?(想|要|來|現在)*(老師)?出(一|個|道)*題目?(給(大家|同學|學生|全班))?|考考?大家|考同學/,'');const all=joined(c);let q=parseQ(all);if(q&&q.err)q=null;
+  if(!q){const a=pairOf(all);if(a&&a.every(v=>Math.abs(v)<=50)&&(expect||S.tab===7))q={k:'p',a}}
+  if(!q||PREV&&JSON.stringify(S.own)===JSON.stringify(q))return;if(!PREV)PREV={own:S.own,tab:S.tab,shown,msg};
+  clearTimeout(prevT);prevT=setTimeout(endPreview,14000);S.own=q;S.tab=7;shown=false;msg='';ans=null;panel();draw()}
+function endPreview(){clearTimeout(prevT);if(!PREV)return;const p=PREV;PREV=null;S.own=p.own;S.tab=p.tab;shown=p.shown;msg=p.msg;panel();draw()}
 function idea(t,d){
+  for(const[k,a]of FAQ)if(k.test(t))return a;
   if(!ASKS.test(t))return'';const q=d.match(/第?([1-4])象限/),x=/x軸|橫軸/i.test(t),y=/y軸|縱軸/i.test(t);
   if(q){const z=q[1]-1,[a,b]=signs[z].slice(1,-1).split(', ').map(c=>c==='＋'?'正':'負');return`第${Q[z]}象限在${['右上','左上','左下','右下'][z]}，x 坐標是${a}的，y 坐標是${b}的。`}
   if(/象限/.test(t))return'兩條坐標軸把平面分成四塊，就是四個象限。從右上角開始，逆時針數一、二、三、四。軸上的點不屬於任何象限。';
@@ -556,9 +654,9 @@ function idea(t,d){
   if(/坐標|座標/.test(t))return'坐標是用兩個數說出點的位置。先說左右，再說上下。';
   return''}
 
-const HELP=[['上課',['下一題','上一題','第三題','下一個活動','重來','對答案','看答案','為什麼','唸題目','再說一次']],['隨口出題',['三逗號八，向右移三單位','再向下兩單位','二點五逗號負一，向左移一點五單位','二分之一逗號三，向上移四分之三單位','負三逗號五在第幾象限','我要出題','出題，二逗號一，向上四單位']],['問觀念',['什麼是象限','第二象限的符號是什麼','向左移，哪個坐標會變','原點是什麼','到 x 軸的距離怎麼算']],['時間',['倒數一分半','再加三十秒','還剩多久','停','現在幾點']],['分組和抽籤',['第二組加一分','每組加一分','目前幾分','復原分數','抽號碼','抽三個人','抽一組']],['學生作答',['學生作答','收到幾份','顯示大家的答案','最多人選什麼','蓋起來','發問，今天學到什麼']],['秩序和鼓勵',['請大家安靜','拍拍手','加油','講個笑話','上課了','下課了']],['利歐的聲音',['說慢一點','說快一點','大聲一點','小聲一點','換聲音','聲音測試','安靜','出聲']]];
+const HELP=[['上課',['下一題','上一題','第三題','下一個活動','重來','對答案','看答案','為什麼','唸題目','再說一次']],['隨口出題',['你出一題','出一題象限的','出一題難一點的','改成向左移五單位','三逗號八和三逗號二的距離','三逗號八對 x 軸對稱','三逗號八，向右移三單位','再向下兩單位','二點五逗號負一，向左移一點五單位','二分之一逗號三，向上移四分之三單位','負三逗號五在第幾象限','我要出題','出題，二逗號一，向上四單位']],['問觀念',['今天的重點是什麼','怎麼描點','怎麼判斷象限','坐標是誰發明的','學坐標有什麼用','負三加五等於多少','什麼是象限','第二象限的符號是什麼','向左移，哪個坐標會變','原點是什麼','到 x 軸的距離怎麼算']],['時間',['給大家三分鐘討論','倒數一分半','再加三十秒','還剩多久','開始計時','過了多久','暫停','繼續','停止計時','現在幾點']],['分組和抽籤',['第二組加一分','每組加一分','目前幾分','復原分數','抽號碼','抽三個人','抽一組']],['學生作答',['學生作答','收到幾份','顯示大家的答案','最多人選什麼','蓋起來','發問，今天學到什麼']],['秩序和鼓勵',['請大家安靜','拍拍手','加油','講個笑話','上課了','下課了']],['利歐的聲音',['說慢一點','說快一點','大聲一點','小聲一點','換聲音','聲音測試','安靜','出聲']]];
 function helpList(){$('dlgIn').innerHTML='<h2>可以跟利歐說</h2><p>點一下也會執行。</p><div id="help">'+HELP.map(([h,a])=>`<div><h3>${h}</h3>${a.map(c=>`<button data-c="${c}">${c}</button>`).join('')}</div>`).join('')+'</div>';$('dlgEnd').hidden=true;if(!$('dlg').open)$('dlg').showModal()}
-$('dlgIn').onclick=e=>{const b=e.target.closest('[data-c]');if(b){$('dlg').close();command(b.dataset.c)}};
+$('dlgIn').onclick=e=>{const b=e.target.closest('[data-c]');if(b){$('dlg').close();heard(b.dataset.c)}};
 
 let oldScore=null;const keepScore=()=>oldScore=[...S.score];
 const pickOne=a=>a[Math.floor(Math.random()*a.length)];
@@ -599,17 +697,20 @@ function more(raw,t,d){let m;const yes=(a,b)=>{talk(a,b);return true};
   if(/重來|重新開始|清掉|擦掉|再試/.test(t)&&S.tab!==4){if(S.tab===7&&!S.own)return false;fresh();return yes('好，重來。')}
   if(/最後一?題/.test(t)&&lens[S.tab]){S.i[S.tab]=lens[S.tab]-1;fresh();return yes('最後一題。')}
   if((m=d.match(/第(\d+)題/))){if(!lens[S.tab])return yes('這個活動沒有題號。');if(m[1]<1||m[1]>lens[S.tab])return yes(`這裡只有 ${lens[S.tab]} 題。`);S.i[S.tab]=m[1]-1;fresh();return yes(`第 ${m[1]} 題。`)}
+  const cal=calc(t);if(cal)return yes(cal);
   const a=idea(t,d);if(a){leo('talk');return yes(a)}
   return false}
-function command(raw){
+function command(raw){if(expect==='y')expect='';
   const t=raw.replace(NAME,'').replace(/[，,。！!？?\s]/g,''),d=digits(t);let m;
   if(m=raw.match(/(?:發問|問大家|問同學)[，,：:\s]*(.+)/)){S.tab=6;ask6(m[1]);return}
+  if((/(你|利歐|幫我|幫忙|隨便|隨機|再|另外).{0,3}出|^出一?個?題$|考考?(大家|他們|我)|出.{0,3}(平移|象限|距離|對稱|倒推|難|簡單|分數|小數)/.test(t)||/^(難|簡單)一?點$/.test(t))&&!parseQ(raw.replace(NAME,''))&&!/(?<!幫)我(想|要)?出/.test(t)){ownGo(makeQ(t),false);return}
   if(/出.{0,2}題|考考?大家|考同學/.test(t)){const q=raw.replace(NAME,'').replace(/(我|老師)?(想|要|來|現在)*(老師)?出(一|個|道)*題目?(給(大家|同學|學生|全班))?|考考?大家|考同學/,'');
-    if(/\d/.test(digits(q))||/原點/.test(q))ownGo(q,false);else{S.tab=7;fresh();if(ear){expect='q';tries=0;part='';waitFor(15000)}talk('好，請說題目。')}return}
-  if(/問你|考你|問一題|有(一個|個)?問題/.test(t)&&!pairOf(raw)){if(ear){expect='a';tries=0;part='';waitFor(15000)}talk('好，你問。');return}
+    const pq=parseQ(q);if(pq)ownGo(q,false);else if(q.replace(/[，,。\s]/g,'').length>=6)freeQ(q.replace(/^[，,。\s]+/,''));else{S.tab=7;fresh();expect='q';tries=0;part='';waitFor(15000);talk('好，請說題目。')}return}
+  if(/問你|考你|問一題|有(一個|個)?問題/.test(t)&&!pairOf(raw)){expect='a';tries=0;part='';waitFor(15000);talk('好，你問。');return}
   {const q=parseQ(raw.replace(NAME,''));if(q){ownGo(raw.replace(NAME,''),true);return}}
+  if(timing(raw.replace(NAME,''),t))return;
   if(more(raw,t,d))return;
-  if(/下一?題|再(來|出)?一題/.test(t)&&S.tab===7){if(ear){expect='q';tries=0;part='';waitFor(15000)}talk('好，下一題請說。');return}
+  if(/下一?題|再(來|出)?一題/.test(t)&&S.tab===7){expect='q';tries=0;part='';waitFor(15000);talk('好，下一題請說。');return}
   if(/下一?[題個張]/.test(t)){if(press('next','這是最後一題了。'))say2('下一題');return}
   if(/上一?[題個張]|前一題/.test(t)){if(press('prev','這是第一題。'))say2('上一題');return}
   if(/蓋起來|收起來|藏起來|不要顯示/.test(t)){L.show=false;crowd();say2('蓋起來了');return}
@@ -619,7 +720,8 @@ function command(raw){
   if(/為什麼|解釋/.test(t)){const s=plain(msg).replace(/ (?=[xy] 坐標)/g,'。');talk(s?'好，我說給你聽。':'先看答案，我再說明。',s?'好，我說給你聽。'+s:undefined);return}
   if(/[唸念讀]|題目/.test(t)&&!/讀點/.test(t)){talk('聽好囉。','聽好囉。'+plain(askOf(S.tab,S.i[S.tab])));return}
   if(/抽/.test(t)){$('draw').click();talk($('num').textContent+' 號');return}
-  if(m=d.match(/(\d)組?(加|扣|減)(\d+)?/)){const k=m[1]-1,n=Math.min(20,+(m[3]||1));if(!(k in S.score)){talk('沒有這一組。');return}S.score[k]=Math.max(0,S.score[k]+(m[2]==='加'?n:-n));teams();talk(`第 ${k+1} 組${m[2]==='加'?'加':'扣'} ${n} 分`);return}
+  if(!/[加扣減]/.test(d)&&(m=d.match(/(\d)組(?:得|拿)?(\d+)分/)))m=[0,m[1],'加',m[2]];else m=d.match(/(\d)組?(加|扣|減)(\d+)?/);
+  if(m){const k=m[1]-1,n=Math.min(20,+(m[3]||1));if(!(k in S.score)){talk('沒有這一組。');return}S.score[k]=Math.max(0,S.score[k]+(m[2]==='加'?n:-n));teams();talk(`第 ${k+1} 組${m[2]==='加'?'加':'扣'} ${n} 分`);return}
   if(m=d.match(/倒數(?:(\d+)分鐘?(半)?)?(?:(\d+)秒?)?/)){const n=(+m[1]||0)*60+(m[2]?30:0)+(+m[3]||0);if(n){countdown(n);talk('開始倒數。')}else $('tgo').click();return}
   if(/停/.test(t)&&clock){stopClock();push();talk('停。');return}
   if(/qr|掃碼|加入|學生作答/i.test(t)){$('openLive').click();return}
@@ -633,7 +735,7 @@ function command(raw){
     return}
   const k=tabs.findIndex(r=>r.test(t));if(k>=0){S.tab=k;fresh();talk(names[k]);return}
   if(/你好|哈囉|早安/.test(t)){leo('cheer');talk('大家好，我是利歐。');return}
-  leo('oops');talk(`我聽到「${raw}」，這個我還不會。`,pickOne(['不好意思，這個我還不會。','抱歉，我沒聽懂，可以再說一次嗎？']))}
+  unknown(raw)}
 const say2=t=>talk(t);
 const vo=()=>{$('vo').setAttribute('aria-pressed',voiceOn);if(!voiceOn){hush++;talking=false;waiting=''}badge()};
 $('mute').onclick=()=>{if(voiceOn&&dumb){soundTest();return}if(!voiceOn){voiceOn=true;vo();talk('好，我會出聲。')}};
@@ -650,7 +752,7 @@ const openMenu=()=>{if(!$('menu').hidden){menu(false);return}menu(true);clearTim
 $('menu').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='keep')micBtn();else if(b.id==='vo'){voiceOn=!voiceOn;if(!voiceOn)speechSynthesis?.cancel();vo()}else{menu(false);command(b.textContent)}};
 addEventListener('pointerdown',e=>{if(!$('menu').hidden&&!e.target.closest('#pet'))menu(false)},true);
-$('tell').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){e.preventDefault();const v=e.target.value.trim();e.target.value='';menu(false);command(v)}};
+$('tell').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){e.preventDefault();const v=e.target.value.trim();e.target.value='';menu(false);const m=v.match(NAME);heard(m&&m.index===0?v.slice(m[0].length).replace(/^[，,\s]+/,'')||'你好':v)}};
 
 /* ===== 學生作答 ===== */
 const ready=/^https?:/.test(API);
@@ -660,12 +762,13 @@ const L={on:false,c:1,s:'',key:'',n:0,v:[],q:'',show:false,hid:new Set(),bad:fal
 const qid=()=>S.tab===7?'6-'+(S.on||0):S.tab===6?'6-'+(S.fn||0):S.tab+'-'+S.i[S.tab];
 const asks=t=>t===1||t===2||t===3||t===5||t===6||t===7;
 const want=()=>{const t=S.tab;return t===1||t===2?target().join(','):t===3?String(target()):t===5?(says[S.i[5]].ok?'0':'1'):t===7&&S.own?ownAns(S.own):''};
-const sendText=()=>S.tab===6?S.free||'':S.tab===7&&S.own?'§'+JSON.stringify(S.own):'';
-const readOwn=t=>{try{const q=JSON.parse(t.slice(1)),ok=a=>Array.isArray(a)&&a.length===2&&a.every(v=>Number.isFinite(v)&&Math.abs(v)<=100);if(ok(q.a)&&(q.k==='z'||q.k==='n'&&/^[xy]$/.test(q.ax)||q.k==='m'&&ok(q.d)))return q}catch{}return null};
+const pack=q=>{if(q.k!=='t')return'§'+JSON.stringify(q);const o={k:'t',t:q.t.slice(0,90),r:q.c?q.r:'',c:q.c,p:q.p&&q.p.slice(0,2),h:q.h,fr:q.fr};while(('§'+JSON.stringify(o)).length>198&&o.t.length>10)o.t=o.t.slice(0,-5);return'§'+JSON.stringify(o)};
+const sendText=()=>S.tab===6?S.free||'':S.tab===7&&S.own?pack(S.own):'';
+const readOwn=t=>{try{const q=JSON.parse(t.slice(1));if(q.k==='t')return typeof q.t==='string'?{k:'t',t:q.t,r:String(q.r||''),c:['p','n'].includes(q.c)?q.c:'',h:q.h,fr:q.fr,p:(Array.isArray(q.p)?q.p:[]).filter(a=>Array.isArray(a)&&a.length===2&&a.every(v=>Number.isFinite(v)&&Math.abs(v)<=100))}:null;const ok=a=>Array.isArray(a)&&a.length===2&&a.every(v=>Number.isFinite(v)&&Math.abs(v)<=100);if(ok(q.a)&&(q.k==='z'||q.k==='n'&&/^[xy]$/.test(q.ax)||q.k==='m'&&ok(q.d)))return q}catch{}return null};
 const lab=(t,v)=>{if((t===1||t===2)&&/^-?[\d.]+,-?[\d.]+$/.test(v))return pt(...v.split(','));if(t===3&&/^[0-6]$/.test(v))return zoneName(+v);if(t===5)return v==='0'?'同意':v==='1'?'不同意':v;return v};
 const full=(q,text)=>{const t=+q[0],i=+q.slice(2);if(t===6){const o=/^§/.test(text||'')&&readOwn(text);return o?'老師出題：'+ownAsk(o).replace(/<br>/g,' ').replace(/<[^>]+>/g,''):text||''}if(!asks(t)||!(i<lens[t]))return'';const k=S.tab,j=S.i[t];S.tab=t;S.i[t]=i;const s=askOf(t,i).replace(/<br>/g,' ').replace(/<[^>]+>/g,'');S.tab=k;S.i[t]=j;return names[t]+' '+(i+1)+'：'+s};
 let sent='',busy=false;
-async function push(){if(!L.on||busy)return;const o={s:L.s,q:asks(S.tab)&&(S.tab!==6||S.free)&&(S.tab!==7||S.own)?qid():S.tab+'-x',ans:want(),text:sendText(),rev:shown,title:asks(S.tab)?full(qid(),sendText()):''},j=JSON.stringify([o,end]);o.left=end?Math.max(0,end-Date.now()):0;
+async function push(){if(!L.on||busy||PREV)return;const o={s:L.s,q:asks(S.tab)&&(S.tab!==6||S.free)&&(S.tab!==7||S.own)?qid():S.tab+'-x',ans:want(),text:sendText(),rev:shown,title:asks(S.tab)?full(qid(),sendText()):''},j=JSON.stringify([o,end]);o.left=end?Math.max(0,end-Date.now()):0;
   if(j===sent)return;busy=true;const r=await call({a:'set',key:L.key,...o},3);busy=false;L.bad=!!r.err;if(r.ok){sent=j;push()}live()}
 async function poll(){if(L.on&&!document.hidden){push();if(asks(S.tab)&&!busy){const q=qid(),r=await call({a:'board',key:L.key});L.bad=!!r.err;if(!r.err&&r.q===q&&q===qid()){const ch=JSON.stringify(r.v)!==JSON.stringify(L.v)||L.q!==q;L.n=r.n;L.v=r.v;L.q=q;if(ch)crowd();else live()}else live()}}
   setTimeout(poll,3000)}
@@ -704,7 +807,7 @@ let mine='',draft='',myNo=0,cur=null;
 const dev=()=>{let d;try{d=localStorage.getItem('leoDev');if(!d){d=Math.random().toString(36).slice(2,12);localStorage.setItem('leoDev',d)}}catch{}return d||(window.leoDev||=Math.random().toString(36).slice(2,12))};
 async function submit(){const t=S.tab;if(shown)return;let v;
   if(t===1&&plots[S.i[1]].r){ans=typed();if(!ans){$('say').textContent='兩格都要填數字，例如 3、-2、1.5 或 1/2。';return}}
-  if(t===7){const q=S.own;if(q.k==='m'){const p=typed();v=p?withF(q,()=>pt(...p)):''}else if(q.k==='z')v=ans==null?'':zoneName(ans);else{const n=num($('dist').value);v=n===null?'':withF(q,()=>f(n))}if(!v){$('say').textContent=q.k==='z'?'先選一個答案。':'請填數字，例如 3、-2.5 或 1/2。';return}}
+  if(t===7){const q=S.own;if(q.k==='t'&&q.c!=='p'&&q.c!=='n')v=draft.trim();else if(q.k==='m'||q.c==='p'){const p=typed();v=p?withF(q,()=>pt(...p)):''}else if(q.k==='z')v=ans==null?'':zoneName(ans);else{const n=num($('dist').value);v=n===null?'':withF(q,()=>f(n))}if(!v){$('say').textContent=q.k==='t'&&!q.c?'先寫下你的答案。':q.k==='z'?'先選一個答案。':'請填數字，例如 3、-2.5 或 1/2。';return}}
   else if(t===6)v=draft.trim();else v=ans==null?'':Array.isArray(ans)?ans.join(','):String(ans);
   if(!v){$('say').textContent=t===6?'先寫下你的想法。':t===3||t===5?'先選一個答案。':'先在黑板上點一個位置。';return}
   const q=cur;$('check').disabled=true;$('say').textContent='送出中…';const r=await call({a:'ans',c:ROOM,s:L.s,q,no:myNo,id:dev(),v},4);$('check').disabled=false;if(q!==cur)return;
@@ -715,7 +818,7 @@ async function follow(){if(!document.hidden||!cur){const r=await call({a:'state'
   else{if($('say').textContent.startsWith('連線不穩'))$('say').innerHTML=msg||(mine?`<b class="cx">已送出：${esc(lab(S.tab,mine))}</b>`:'');const id=r.q+'|'+r.s+'|'+r.text,m=/^([0-6])-(\d+)$/.exec(r.q),own=/^§/.test(r.text)?readOwn(r.text):null,t=m?(own?7:+m[1]):-1,i=m?+m[2]:0,ok=r.s&&m&&asks(t)&&(t>5||i<lens[t]);
     const newQ=cur!==r.q;if(cur!==r.q||L.s!==r.s||L.raw!==r.text){cur=r.q;L.raw=r.text;L.s=r.s;mine='';draft='';ans=null;shown=false;msg='';S.tab=ok?t:0;if(ok&&t<6)S.i[t]=i;S.free=r.text;S.own=own;S.on=i;L.wait=!ok;L.off=!r.s;panel();draw()}
     if(r.left>0){const u=Date.now()+r.left;if(Math.abs(u-end)>1500)showClock(u)}else if(clock&&end-Date.now()>1500)stopClock();else if(!clock&&!$('clock').hidden&&newQ)stopClock();
-    if(ok&&r.rev!==shown){shown=r.rev;if(shown){const good=mine&&mine===want();if(t!==6)msg=(mine?good?'<b class="cx">答對了。</b>':`<b class="cr">你的答案是 ${esc(lab(t,mine))}。</b><br>`:'')+(t===7?ownWhy(own):t===5?says[i].w:explain());if(mine&&t!==6)leo(good?'cheer':'oops')}else msg='';panel();draw()}}}
+    if(ok&&r.rev!==shown){shown=r.rev;if(shown){const good=mine&&mine===want();if(t===7&&!want())msg='聽老師說明。';else if(t!==6)msg=(mine?good?'<b class="cx">答對了。</b>':`<b class="cr">你的答案是 ${esc(lab(t,mine))}。</b><br>`:'')+(t===7?ownWhy(own):t===5?says[i].w:explain());if(mine&&t!==6&&want())leo(good?'cheer':'oops')}else msg='';panel();draw()}}}
   setTimeout(follow,3500+Math.random()*1500)}
 function student(){document.body.classList.add('stu');$('check').textContent='送出';S.i=[0,0,0,0,0,0,0,0];
   if(!ready){$('class').hidden=true;$('who').hidden=false;$('who').innerHTML='<h2>老師還沒開放作答。</h2>';return}
