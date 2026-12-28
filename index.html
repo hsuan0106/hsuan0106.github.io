@@ -22,6 +22,7 @@ input,select{min-height:44px;padding:4px 8px;border:2px solid var(--soft);border
 .cx{color:var(--x)}.cy{color:var(--y)}.cr{color:var(--red)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .ai{display:block;font-size:14px;opacity:.7;margin-top:4px}
+.art #openLive{display:none!important}
 </style>
 </head>
 <body>
@@ -166,6 +167,7 @@ body.stu #pet{width:96px;right:8px;bottom:6px;pointer-events:none}body.stu texta
 const API='https://script.google.com/macros/s/AKfycbyj5rfCSuO0OqzUXLzJ51NkGHd5rGnCJL66DIeJyWWogb8XIFB4zsCmvk4vU7EYd0jR9Q/exec';
 /* ▲ 只要改這一行 */
 {
+const ART=!!window.claude?.use;if(ART)document.documentElement.classList.add('art');
 const STU=/^#s\d*$/.test(location.hash),ROOM=+location.hash.slice(2)||1,TEA=location.hash==='#t';addEventListener('hashchange',()=>location.reload());
 const $=i=>document.getElementById(i),B=$('board');let U=40,R=6;
 let FR=false;/* true：這一題用分數寫 */
@@ -439,7 +441,7 @@ function menu(open){$('menu').hidden=!open;if(!open)$('bub').hidden=true}
 /* 語音輸入 */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,ear=false,awake=0;
 const NAME=/[利里力李莉立麗理禮黎離裡裏栗璃俐粒]\s*[歐毆鷗奧偶嘔]|\b(?:leo|rio|lio|li ?o)\b|^\s*(?:嘿|嗨|欸|喂|hey|hi)?[，,\s]*(?:理由|里由|雷歐|淚歐|里奧|旅歐|綠歐|溜歐|劉歐|小狗)/i;
-const micErr=e=>({'not-allowed':'麥克風沒有開放。請按網址列左邊的圖示，允許麥克風。','service-not-allowed':'這個瀏覽器不能用語音，請改用 Edge 或 Chrome。','audio-capture':'找不到麥克風。','network':'語音辨識需要網路，現在連不上。'})[e];
+const micErr=e=>({'not-allowed':ART?'還不能聽你說話。請按「允許」，再點一下我。':'麥克風沒有開放。請按網址列左邊的圖示，允許麥克風。','service-not-allowed':'這個瀏覽器不能用語音，請改用 Edge 或 Chrome。','audio-capture':'找不到麥克風。','network':'語音辨識需要網路，現在連不上。'})[e];
 function hear(cont,cb){
   if(!SR){talk('這個瀏覽器不能聽我說話，請用 Edge 或 Chrome。');return null}
   const r=new SR();r.lang='zh-TW';r.continuous=cont;r.interimResults=false;r.maxAlternatives=5;
@@ -654,23 +656,49 @@ function makeQ(t){const R=n=>Math.floor(Math.random()*n),I=()=>{let v=0;while(!v
 let pend=null;
 const near=t=>{const g=x=>{x=x.replace(/是?什麼|怎麼|多少|可以/g,'');const a=[];for(let k=0;k<x.length-1;k++)a.push(x.slice(k,k+2));return a},A=g(t);let best=['',0];for(const c of HELP.flatMap(h=>h[1])){const b=c.replace(/[，,\s]/g,'');if(b.length>9)continue;const B=g(b),n=A.filter(x=>B.includes(x)).length,v=2*n/(A.length+B.length||1);if(v>best[1])best=[c,v]}return best[1]>=.45?best[0]:''};
 /* ===== Claude：自己不會的，交給後台問 Claude（金鑰只在後台） ===== */
-let aiOff='',aiId=0,fromAI=false;const chat=[];
-const aiKey=()=>L.key||kept('leoKey')||'',aiOn=()=>!STU&&ready&&!!aiKey()&&!aiOff;
-const AIERR={key:'密碼不對。',bad:'後台還是舊版。請貼上新的後台程式碼，再部署新版本。',nokey:'後台還沒有填 Claude 的金鑰。',limit:'今天問 Claude 的次數用完了。',auth:'Claude 的金鑰不對，或被停用了。',money:'Claude 的額度用完了，要儲值。',busy:'Claude 現在很忙，等一下再試。',perm:'後台還沒有允許連到 Claude。請在後台執行一次「測試Claude」。',net:'連不上後台。',ai:'Claude 沒有回答，請再試一次。'};
+/* 放在 claude.ai 的網頁版：直接用看網頁的人自己的 Claude 帳號，不用金鑰 */
+let aiOff='',aiId=0,fromAI=false,SAMPLE=null,canSearch=false,aiCtl=null;const chat=[];
+if(ART&&!STU)claude.use('sample').then(async f=>{SAMPLE=f;aiTag();if(f)canSearch=!!(await f.limits().catch(()=>null))?.webSearch}).catch(()=>{});
+const RULES=[
+  '你是「利歐」，一隻陪國中生上數學課的小狗助理。老師在教室用語音跟你說話，你的回答會投影並唸出來，全班學生都看得到。',
+  '用台灣的繁體中文和口語回答，1 到 3 句，最多 80 個字。不要用條列、標題、表情符號或 Markdown。坐標寫成 (3, −8)。',
+  '老師的話來自語音辨識，常有同音錯字。先猜他真正的意思，不要糾正他的用字。真的猜不出來，就用一句話反問。',
+  '什麼都可以問：數學、各科知識、生活常識、故事、點子。算式先在心裡算清楚再回答。不確定就說不確定，不要編造。',
+  '需要最新資訊（天氣、新聞、今天的事）才上網查。沒說地點的天氣，先問是哪裡。',
+  '內容要適合 12 到 15 歲的學生。色情、暴力細節、自我傷害、危險行為、毒品的問題，溫和地說這個不適合在課堂上談，請學生找老師或信任的大人聊。不評論學生個人，不要求任何人的個資。',
+  '被問到你是誰，要說你是 AI。',
+  '只回傳一個 JSON 物件，不要有其他文字，五個欄位：',
+  'say：要說的話。只是執行口令時留空字串。',
+  'do：要執行的口令，最多 4 個，照順序。口令要用「可用口令」的說法，數字可以換，例如「倒數三十秒」「第二組加一分」「三逗號八，向右移三單位」。沒有就給空陣列。',
+  'board：老師要你出題，或要把題目寫上黑板時，放完整題目，最多 80 字，裡面不要有答案。其他時候留空字串。坐標平移、象限、到軸距離這類題目，用 do 就好，不要用 board。',
+  'ans：board 那一題的答案，簡短。沒有 board 就留空字串。',
+  '老師還沒公布答案時，除非老師直接問你答案，不要說出黑板上那一題的答案。',
+  'src：有上網查的話，放最多 2 個來源網址的陣列；沒有查就給空陣列。'
+].join('\n');
+const NEWS=/天氣|氣溫|下雨|颱風|新聞|最新|今天|昨天|明天|最近|現在.*(誰|多少)|今年|比賽|冠軍|價格|多少錢|匯率|上網|查一下/;
+async function viaSample(q,now,cmds){aiCtl?.abort();const ctl=aiCtl=new AbortController(),z=new Date(),turns=[{role:'user',content:RULES+'\n\n可用口令：'+cmds}];
+  for(const c of chat.slice(-5))if(c.q&&c.a)turns.push({role:'user',content:c.q},{role:'assistant',content:c.a});
+  turns.push({role:'user',content:`現在時間：${z.toLocaleString('zh-TW')}\n畫面：${now}\n\n老師說：${q}`});
+  try{const o=await SAMPLE.json(turns,{cache:false,effort:'low',signal:ctl.signal,...(canSearch&&NEWS.test(q)?{webSearch:true}:{})});return o&&typeof o==='object'?o:{err:'ai'}}
+  catch(e){const c=e?.code;if(c==='invalid_json'&&e.text&&!/[{}]/.test(e.text))return{say:e.text};return{err:c==='cancelled'?'stop':c==='rate_limited'?'usage':c==='session_expired'?'login':/^(not_granted|sampling_disabled|not_declared|capability_disabled|capability_removed)$/.test(c)?'denied':'ai'}}}
+const aiKey=()=>L.key||kept('leoKey')||'',aiOn=()=>!STU&&!aiOff&&(ART?!!SAMPLE:ready&&!!aiKey());
+const AIERR={usage:'你的 Claude 用量暫時到上限了，晚一點再試。',login:'請重新登入 Claude，再打開這一頁。',denied:'還沒有允許我使用 Claude。重新整理這一頁，再按「允許」。',key:'密碼不對。',bad:'後台還是舊版。請貼上新的後台程式碼，再部署新版本。',nokey:'後台還沒有填 Claude 的金鑰。',limit:'今天問 Claude 的次數用完了。',auth:'Claude 的金鑰不對，或被停用了。',money:'Claude 的額度用完了，要儲值。',busy:'Claude 現在很忙，等一下再試。',perm:'後台還沒有允許連到 Claude。請在後台執行一次「測試Claude」。',net:'連不上後台。',ai:'Claude 沒有回答，請再試一次。'};
 function aiTag(){const b=$('aiBtn');b.textContent=aiOn()?'Claude 已接上':'接上 Claude';b.setAttribute('aria-pressed',aiOn())}
 async function askAI(raw){const id=++aiId;clearTimeout(quiet);$('words').className='';$('words').textContent=raw+'　…讓我想一下';$('bub').hidden=false;leo('listen');
   const now=names[S.tab]+'；黑板上的題目：'+plain(askOf(S.tab,S.i[S.tab])||'').slice(0,200)+(shown?'（已公布答案）':'（還沒公布答案）');
-  const r=await Promise.race([call({a:'ask',key:aiKey(),q:raw.slice(0,400),now,chat:chat.slice(-6),cmds:HELP.flatMap(h=>h[1]).join('、')}),new Promise(k=>setTimeout(()=>k({err:'ai'}),30000))]);
-  if(id!==aiId)return;
-  if(r.err){if(/^(key|bad|nokey|auth|money|limit|perm)$/.test(r.err)){aiOff=r.err;aiTag()}talk(AIERR[r.err]||AIERR.ai);mic();return}
+  const cmds=HELP.flatMap(h=>h[1]).join('、');
+  const r=ART?await viaSample(raw.slice(0,400),now,cmds):await Promise.race([call({a:'ask',key:aiKey(),q:raw.slice(0,400),now,chat:chat.slice(-6),cmds}),new Promise(k=>setTimeout(()=>k({err:'ai'}),30000))]);
+  if(id!==aiId||r.err==='stop')return;
+  if(r.err){if(/^(key|bad|nokey|auth|money|limit|perm|denied)$/.test(r.err)){aiOff=r.err;aiTag()}talk(AIERR[r.err]||AIERR.ai);mic();return}
   chat.push({q:raw.slice(0,200),a:String(r.say||(r.do||[]).join('、')).slice(0,300)});
   const say=String(r.say||'').replace(/[*#`_]/g,'').slice(0,400),got=hold=[];fromAI=true;
   try{for(const c of(Array.isArray(r.do)?r.do:[]).slice(0,4))command(fix(String(c).slice(0,80)));
     const b=String(r.board||'').trim().slice(0,90);if(b){freeQ(b);if(S.own&&S.own.k==='t'&&r.ans){S.own.r=String(r.ans).slice(0,80)}}}finally{hold=null;fromAI=false}
   const done=got.filter(g=>g[0]!=='請大家回答。'),A=[say,...(say?[]:done.map(g=>g[0]))].filter(Boolean).join(''),B=[say,...(say?[]:done.map(g=>g[1]))].filter(Boolean).join('');
   if(/[？?]\s*$/.test(say))waitFor(12000);
-  talk(A||(r.board?'題目寫好了。':'好。'),B||(r.board?'題目寫好了，大家想想看。':'好。'));if(say){clearTimeout(quiet);quiet=setTimeout(()=>$('bub').hidden=true,Math.max(6000,say.length*330));$('words').insertAdjacentHTML('beforeend','<small class="ai">Claude（AI）回答</small>')}mic()}
-function aiDlg(){$('dlgIn').innerHTML='<h2>接上 Claude</h2><p>接上以後，利歐不會的事都會問 Claude。說給利歐的話會送到 Claude，請不要說學生的名字或個資。</p>'+(aiOff?`<p class="cr">${AIERR[aiOff]||''}</p>`:'')+'<form id="aiForm"><label for="aiPw">這一班的密碼（在試算表「設定」）</label><input id="aiPw" type="password" autocomplete="current-password"><button class="main">接上</button><p id="aiWhy" class="cr"></p></form>';$('dlgEnd').hidden=true;if(!$('dlg').open)$('dlg').showModal();
+  talk(A||(r.board?'題目寫好了。':'好。'),B||(r.board?'題目寫好了，大家想想看。':'好。'));if(say){clearTimeout(quiet);quiet=setTimeout(()=>$('bub').hidden=true,Math.max(6000,say.length*330));$('words').insertAdjacentHTML('beforeend',`<small class="ai">Claude（AI）回答${esc((Array.isArray(r.src)?r.src:[]).slice(0,2).map(u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return''}}).filter(Boolean).map((h,k)=>(k?'、':'，資料來自 ')+h).join(''))}</small>`)}mic()}
+function aiDlg(){if(ART){$('dlgIn').innerHTML='<h2>Claude</h2><p>'+(aiOn()?'已經接上你的 Claude 帳號。第一次問問題時，畫面會請你按「允許」。說給利歐的話會送到 Claude，請不要說學生的名字或個資。':AIERR[aiOff]||'現在連不到 Claude。請用電腦的 Edge 或 Chrome 登入 claude.ai，再打開這一頁。')+'</p>';$('dlgEnd').hidden=true;if(!$('dlg').open)$('dlg').showModal();return}
+  $('dlgIn').innerHTML='<h2>接上 Claude</h2><p>接上以後，利歐不會的事都會問 Claude。說給利歐的話會送到 Claude，請不要說學生的名字或個資。</p>'+(aiOff?`<p class="cr">${AIERR[aiOff]||''}</p>`:'')+'<form id="aiForm"><label for="aiPw">這一班的密碼（在試算表「設定」）</label><input id="aiPw" type="password" autocomplete="current-password"><button class="main">接上</button><p id="aiWhy" class="cr"></p></form>';$('dlgEnd').hidden=true;if(!$('dlg').open)$('dlg').showModal();
   $('aiForm').onsubmit=async e=>{e.preventDefault();e.stopPropagation();const key=$('aiPw').value.trim();$('aiWhy').textContent='連線中…';const w=await call({a:'ask',key,ping:1},2);if(!$('aiWhy'))return;if(w.err){$('aiWhy').textContent=AIERR[w.err]||AIERR.net;return}
     kept('leoKey',key);aiOff='';aiTag();$('dlg').close();talk('接上了，有問題都可以問我。')}}
 $('aiBtn').onclick=()=>{menu(false);aiDlg()};setTimeout(aiTag);
@@ -811,7 +839,7 @@ addEventListener('pointerdown',e=>{if(!$('menu').hidden&&!e.target.closest('#pet
 $('tell').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){e.preventDefault();const v=e.target.value.trim();e.target.value='';menu(false);const m=v.match(NAME);heard(m&&m.index===0?v.slice(m[0].length).replace(/^[，,\s]+/,'')||'你好':v)}};
 
 /* ===== 學生作答 ===== */
-const ready=/^https?:/.test(API);
+const ready=!ART&&/^https?:/.test(API);
 async function call(o,tries=1){for(let k=0;;k++){try{const r=await fetch(API,{method:'POST',body:JSON.stringify(o)});return await r.json()}catch(x){if(k>=tries-1)return{err:'net'};await new Promise(r=>setTimeout(r,600+Math.random()*1500))}}}
 const kept=(k,v)=>{try{if(v===undefined)return JSON.parse(sessionStorage.getItem(k));sessionStorage.setItem(k,JSON.stringify(v))}catch{return null}};
 const L={on:false,c:1,s:'',key:'',n:0,v:[],q:'',show:false,hid:new Set(),bad:false};
@@ -843,7 +871,8 @@ function ask6(t){t=t.trim().slice(0,200);if(!t)return;S.free=t;S.fn=++S.cnt;L.hi
 
 const link=()=>location.href.split(/[?#]/)[0]+'#s'+(L.c>1?L.c:'');
 function dlg(){const d=$('dlgIn');
-  if(!ready)d.innerHTML='<h2>還沒接上試算表</h2><p>先照說明部署後台，再把網址貼到程式碼的 <b>const API</b> 那一行。</p>';
+  if(ART)d.innerHTML='<h2>學生作答</h2><p>這一版不能收學生的答案。要讓學生用手機作答，請改開 <b>hsuan0106.github.io</b>。</p>';
+  else if(!ready)d.innerHTML='<h2>還沒接上試算表</h2><p>先照說明部署後台，再把網址貼到程式碼的 <b>const API</b> 那一行。</p>';
   else if(!L.on)d.innerHTML='<h2>開始學生作答</h2><form id="begin"><label for="cls">班級（試算表有寫就不用填）</label><input id="cls" maxlength="20" autocomplete="off"><label for="pw">這一班的密碼（在試算表「設定」）</label><input id="pw" type="password" autocomplete="current-password"><button class="main">開始</button><p id="why" class="cr"></p></form>';
   else{d.innerHTML=`<div id="join2"><div id="qr"></div><div><h2>掃碼加入</h2><p>或輸入網址</p><p id="url"></p><p>輸入座號就可以作答。</p><p style="margin-top:10px">${esc(L.s)}</p></div></div>`;$('url').textContent=link().replace(/^https?:\/\//,'');qr()}
   $('dlgEnd').hidden=!L.on;if(!$('dlg').open)$('dlg').showModal()}
