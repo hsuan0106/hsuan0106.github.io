@@ -481,7 +481,7 @@ $('dlg').addEventListener('submit',async e=>{e.preventDefault();const key=$('pw'
   Object.assign(L,{on:true,s,key,n:0,v:[],q:'',show:false});sent='';kept('leoLive',{s,key});dlg();fresh()});
 
 /* 學生手機 */
-let mine='',draft='',myNo=0,cur='';
+let mine='',draft='',myNo=0,cur=null;
 const dev=()=>{let d;try{d=localStorage.getItem('leoDev');if(!d){d=Math.random().toString(36).slice(2,12);localStorage.setItem('leoDev',d)}}catch{}return d||(window.leoDev||=Math.random().toString(36).slice(2,12))};
 async function submit(){const t=S.tab;if(shown)return;let v;
   if(t===1&&plots[S.i[1]].r){ans=typed();if(!ans){$('say').textContent='兩格都要填數字，例如 3、-2 或 -1.5。';return}}
@@ -492,7 +492,7 @@ async function submit(){const t=S.tab;if(shown)return;let v;
   else{leo('oops');$('say').textContent=r.err==='closed'?'這一題已經結束了。':'沒有送出，請再按一次。'}}
 async function follow(){if(!document.hidden||!cur){const r=await call({a:'state'});
   if(r.err)$('say').textContent='連線不穩，正在重試…';
-  else{const id=r.q+'|'+r.s+'|'+r.text,m=/^([0-6])-(\d+)$/.exec(r.q),t=m?+m[1]:-1,i=m?+m[2]:0,ok=r.s&&m&&asks(t)&&(t===6||i<lens[t]);
+  else{if($('say').textContent.startsWith('連線不穩'))$('say').innerHTML=msg||(mine?`<b class="cx">已送出：${esc(lab(S.tab,mine))}</b>`:'');const id=r.q+'|'+r.s+'|'+r.text,m=/^([0-6])-(\d+)$/.exec(r.q),t=m?+m[1]:-1,i=m?+m[2]:0,ok=r.s&&m&&asks(t)&&(t===6||i<lens[t]);
     if(cur!==r.q||L.s!==r.s||S.free!==r.text){cur=r.q;L.s=r.s;mine='';draft='';ans=null;shown=false;msg='';S.tab=ok?t:0;if(ok)S.i[t]=i;S.free=r.text;L.wait=!ok;L.off=!r.s;panel();draw()}
     if(ok&&r.rev!==shown){shown=r.rev;if(shown){const good=mine&&mine===want();if(t!==6)msg=(mine?good?'<b class="cx">答對了。</b>':`<b class="cr">你的答案是 ${esc(lab(t,mine))}。</b><br>`:'')+(t===5?says[i].w:explain());if(mine&&t!==6)leo(good?'cheer':'oops')}else msg='';panel();draw()}}}
   setTimeout(follow,3500+Math.random()*1500)}
