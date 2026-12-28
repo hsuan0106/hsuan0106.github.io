@@ -408,7 +408,7 @@ function sayIt(read,plan=best){const parts=spoken(read).match(/[^。！？!?]+[�
   while(plan===1&&!inside())plan++;
   const v=PLANS[plan](),simple=plan>0;
   talking=true;let begun=false,over=false;clearTimeout(talk.guard);clearTimeout(talk.wait);
-  const rest=()=>{talking=false;clearTimeout(talk.guard);clearTimeout(talk.wait);if(ear)leo('listen');else if($('leo').dataset.s==='talk')leo('idle')};
+  const rest=()=>{talking=false;if(after){awake=Date.now()+after;after=0}soft=Date.now()+10000;clearTimeout(talk.guard);clearTimeout(talk.wait);if(ear)leo('listen');else if($('leo').dataset.s==='talk')leo('idle')};
   const done=()=>setTimeout(()=>{if(hush===id)rest()},400);
   const again=()=>{if(hush!==id||over)return;over=true;if(plan<PLANS.length-1)sayIt(read,plan+1);else{speechSynthesis.cancel();best=0;dumb=true;badge();rest()}};
   talk.guard=setTimeout(done,4000+read.length*450);
@@ -436,25 +436,40 @@ function menu(open){$('menu').hidden=!open;if(!open)$('bub').hidden=true}
 
 /* 語音輸入 */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,ear=false,awake=0;
-const NAME=/[利里力李莉立麗理]\s*[歐毆鷗奧]|leo/i;
+const NAME=/[利里力李莉立麗理禮黎離裡裏栗璃俐粒]\s*[歐毆鷗奧偶嘔]|\b(?:leo|rio)\b/i;
 const micErr=e=>({'not-allowed':'麥克風沒有開放。請按網址列左邊的圖示，允許麥克風。','service-not-allowed':'這個瀏覽器不能用語音，請改用 Edge 或 Chrome。','audio-capture':'找不到麥克風。','network':'語音辨識需要網路，現在連不上。'})[e];
 function hear(cont,cb){
   if(!SR){talk('這個瀏覽器不能聽我說話，請用 Edge 或 Chrome。');return null}
-  const r=new SR();r.lang='zh-TW';r.continuous=cont;r.interimResults=false;
-  r.onresult=e=>{for(let k=e.resultIndex;k<e.results.length;k++)if(e.results[k].isFinal)cb(e.results[k][0].transcript.trim())};return r}
+  const r=new SR();r.lang='zh-TW';r.continuous=cont;r.interimResults=false;r.maxAlternatives=5;
+  r.onresult=e=>{for(let k=e.resultIndex;k<e.results.length;k++)if(e.results[k].isFinal){const a=[...Array(e.results[k].length||1).keys()].map(n=>e.results[k][n]?.transcript.trim()).filter(Boolean);cb(a[0],a)}};return r}
 function mic(){const m=$('mic');m.hidden=!SR||!ear&&S.mic===undefined;m.className=ear?'':'off';m.textContent=ear?(Date.now()<awake?'請說':'叫「利歐」'):'麥克風關著';$('keep').setAttribute('aria-pressed',ear);if(ear){if(!talking&&$('leo').dataset.s==='idle')leo('listen')}else if($('leo').dataset.s==='listen')leo('idle')}
 function stopMic(){ear=false;const r=rec;rec=null;try{r&&r.abort()}catch{}mic()}
 /* 麥克風開著時：叫牠的名字才做事；剛點過牠，或剛叫過牠，10 秒內不用再叫名字 */
-let follow7=0;
-function startMic(){if(ear)return;const r=hear(true,t=>{if(talking)return;const m=t.match(NAME),c=m?t.slice(m.index+m[0].length).replace(/^[，,。！!？? ]+/,''):t;
-    if(m&&!c){awake=Date.now()+10000;mic();talk(pickOne(['在，怎麼了？','嗯？請說。','我在，要做什麼？']));return}
-    if(m||Date.now()<awake){awake=0;mic();menu(false);command(c)}
-    else if(S.tab===7&&shown&&Date.now()-follow7<20000&&/^(那|再|然後|接著)/.test(t)&&parseQ(t))command(t)});
+let follow7=0,after=0,soft=0,expect='',tries=0,part='',partAt=0;
+/* 牠回話的時候不計時，說完才開始等你說 */
+const waitFor=ms=>{after=ms;awake=Date.now()+ms+(voiceOn?20000:0);mic()};
+const joined=c=>(part&&Date.now()-partAt<12000?part+'，':'')+c;
+const softOk=c=>{const t=c.replace(/[，,。！!？?\s]/g,''),q=parseQ(joined(c));return q&&!q.err||/^(看|公布)?答案$|^[上下]一題$|^再說一次$|^為什麼$|^停$/.test(t)};
+/* 聽到一句話：先看是不是題目；只說了一半就等你說完 */
+function heard(c){const all=joined(c),q=parseQ(all);menu(false);awake=0;after=0;
+  if(q&&!/出題|考考?大家|考同學|發問/.test(c)){const ask=expect==='q';part='';expect='';tries=0;ownGo(all,!ask);mic();return}
+  const has=pairOf(all)||/原點/.test(all)&&!ASKS.test(all);if(has){part=all;partAt=Date.now()}
+  if(has&&(expect||![0,1,2,4].includes(S.tab)||shown)){waitFor(12000);awake=Date.now()+12000;after=0;clearTimeout(quiet);$('words').className='';$('words').textContent=all+'，然後呢？';$('bub').hidden=false;leo('listen');mic();return}
+  if(expect){const t=c.replace(/\s/g,'');if(/不用|取消|算了/.test(t)){expect='';tries=0;part='';talk('好，那先不出題。');return}
+    if(++tries<3&&!/(下|上)一題|看答案|停/.test(t)){waitFor(15000);talk('題目我沒聽清楚，再說一次好嗎？');return}expect='';tries=0}
+  command(c);mic()}
+function startMic(){if(ear)return;const r=hear(true,(t,alts=[t])=>{const named=alts.find(a=>NAME.test(a));
+    if(talking){if(!named||NAME.test(lastSay))return;hush++;talking=false;speechSynthesis.cancel()}
+    if(named){const m=named.match(NAME),c=named.slice(m.index+m[0].length).replace(/^[，,。！!？? ]+/,'');
+      if(/^(啊|呀|喂|在嗎|在不在|你好|哈囉|我問你|問你)?[。？！?!]?$/.test(c)){expect='';part='';waitFor(12000);talk(pickOne(['在，怎麼了？','嗯？請說。','我在，請說。','來了，什麼事？']));leo('listen');return}
+      part='';expect='';heard(c);return}
+    if(Date.now()<awake){heard(alts.find(a=>parseQ(joined(a)))||t);return}
+    if(Date.now()<soft){const a=alts.find(softOk);if(a)heard(a)}});
   if(!r)return;rec=r;ear=true;S.mic=true;save();mic();let bad=false;
   r.onerror=e=>{const m=micErr(e.error);if(m){bad=true;talk(m)}};
   r.onend=()=>{if(rec!==r)return;if(bad){stopMic();return}setTimeout(()=>{if(rec===r&&!document.hidden)try{r.start()}catch{}},250)};
   try{r.start()}catch{stopMic()}}
-const micBtn=()=>{if(ear){stopMic();S.mic=false;save();mic();talk('好，麥克風關了。')}else{awake=Date.now()+10000;startMic()}};$('mic').onclick=micBtn;
+const micBtn=()=>{if(ear){stopMic();S.mic=false;awake=after=soft=0;expect=part='';save();mic();talk('好，麥克風關了。')}else{awake=Date.now()+10000;startMic()}};$('mic').onclick=micBtn;
 document.addEventListener('visibilitychange',()=>{if(rec)try{document.hidden?rec.abort():rec.start()}catch{}});
 setInterval(()=>{if(ear)mic()},1000);
 
@@ -536,7 +551,7 @@ function idea(t,d){
   if(/坐標|座標/.test(t))return'坐標是用兩個數說出點的位置。先說左右，再說上下。';
   return''}
 
-const HELP=[['上課',['下一題','上一題','第三題','下一個活動','重來','對答案','看答案','為什麼','唸題目','再說一次']],['隨口出題',['三逗號八，向右移三單位','再向下兩單位','二點五逗號負一，向左移一點五單位','二分之一逗號三，向上移四分之三單位','負三逗號五在第幾象限','出題，二逗號一，向上四單位']],['問觀念',['什麼是象限','第二象限的符號是什麼','向左移，哪個坐標會變','原點是什麼','到 x 軸的距離怎麼算']],['時間',['倒數一分半','再加三十秒','還剩多久','停','現在幾點']],['分組和抽籤',['第二組加一分','每組加一分','目前幾分','復原分數','抽號碼','抽三個人','抽一組']],['學生作答',['學生作答','收到幾份','顯示大家的答案','最多人選什麼','蓋起來','發問，今天學到什麼']],['秩序和鼓勵',['請大家安靜','拍拍手','加油','講個笑話','上課了','下課了']],['利歐的聲音',['說慢一點','說快一點','大聲一點','小聲一點','換聲音','聲音測試','安靜','出聲']]];
+const HELP=[['上課',['下一題','上一題','第三題','下一個活動','重來','對答案','看答案','為什麼','唸題目','再說一次']],['隨口出題',['三逗號八，向右移三單位','再向下兩單位','二點五逗號負一，向左移一點五單位','二分之一逗號三，向上移四分之三單位','負三逗號五在第幾象限','我要出題','出題，二逗號一，向上四單位']],['問觀念',['什麼是象限','第二象限的符號是什麼','向左移，哪個坐標會變','原點是什麼','到 x 軸的距離怎麼算']],['時間',['倒數一分半','再加三十秒','還剩多久','停','現在幾點']],['分組和抽籤',['第二組加一分','每組加一分','目前幾分','復原分數','抽號碼','抽三個人','抽一組']],['學生作答',['學生作答','收到幾份','顯示大家的答案','最多人選什麼','蓋起來','發問，今天學到什麼']],['秩序和鼓勵',['請大家安靜','拍拍手','加油','講個笑話','上課了','下課了']],['利歐的聲音',['說慢一點','說快一點','大聲一點','小聲一點','換聲音','聲音測試','安靜','出聲']]];
 function helpList(){$('dlgIn').innerHTML='<h2>可以跟利歐說</h2><p>點一下也會執行。</p><div id="help">'+HELP.map(([h,a])=>`<div><h3>${h}</h3>${a.map(c=>`<button data-c="${c}">${c}</button>`).join('')}</div>`).join('')+'</div>';$('dlgEnd').hidden=true;if(!$('dlg').open)$('dlg').showModal()}
 $('dlgIn').onclick=e=>{const b=e.target.closest('[data-c]');if(b){$('dlg').close();command(b.dataset.c)}};
 
@@ -584,9 +599,12 @@ function more(raw,t,d){let m;const yes=(a,b)=>{talk(a,b);return true};
 function command(raw){
   const t=raw.replace(NAME,'').replace(/[，,。！!？?\s]/g,''),d=digits(t);let m;
   if(m=raw.match(/(?:發問|問大家|問同學)[，,：:\s]*(.+)/)){S.tab=6;ask6(m[1]);return}
-  if(/出題|考考?大家|考同學/.test(t)){const q=raw.replace(NAME,'').replace(/老師出題|出一?題(給大家)?|考考?大家|考同學/,'');if(q.replace(/[，,。\s]/g,''))ownGo(q,false);else{S.tab=7;fresh();talk('請說題目。')}return}
+  if(/出.{0,2}題|考考?大家|考同學/.test(t)){const q=raw.replace(NAME,'').replace(/(我|老師)?(想|要|來|現在)*(老師)?出(一|個|道)*題目?(給(大家|同學|學生|全班))?|考考?大家|考同學/,'');
+    if(/\d/.test(digits(q))||/原點/.test(q))ownGo(q,false);else{S.tab=7;fresh();if(ear){expect='q';tries=0;part='';waitFor(15000)}talk('好，請說題目。')}return}
+  if(/問你|考你|問一題|有(一個|個)?問題/.test(t)&&!pairOf(raw)){if(ear){expect='a';tries=0;part='';waitFor(15000)}talk('好，你問。');return}
   {const q=parseQ(raw.replace(NAME,''));if(q){ownGo(raw.replace(NAME,''),true);return}}
   if(more(raw,t,d))return;
+  if(/下一?題|再(來|出)?一題/.test(t)&&S.tab===7){if(ear){expect='q';tries=0;part='';waitFor(15000)}talk('好，下一題請說。');return}
   if(/下一?[題個張]/.test(t)){if(press('next','這是最後一題了。'))say2('下一題');return}
   if(/上一?[題個張]|前一題/.test(t)){if(press('prev','這是第一題。'))say2('上一題');return}
   if(/蓋起來|收起來|藏起來|不要顯示/.test(t)){L.show=false;crowd();say2('蓋起來了');return}
