@@ -21,6 +21,7 @@ input,select{min-height:44px;padding:4px 8px;border:2px solid var(--soft);border
 :focus-visible{outline:3px solid var(--x);outline-offset:2px}
 .cx{color:var(--x)}.cy{color:var(--y)}.cr{color:var(--red)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.ai{display:block;font-size:14px;opacity:.7;margin-top:4px}
 </style>
 </head>
 <body>
@@ -142,7 +143,7 @@ body.stu #pet{width:96px;right:8px;bottom:6px;pointer-events:none}body.stu texta
 <form id="who" hidden><h2>直角坐標課堂</h2><label for="myno">你的座號</label><input id="myno" inputmode="numeric" autocomplete="off"><p>投影幕上不會出現你的座號，老師看得到。</p><button class="main">加入</button><p id="whoErr" class="cr"></p></form>
 <section id="tea" hidden></section>
 <dialog id="dlg" aria-label="學生作答"><div id="dlgIn"></div><div class="row"><button id="dlgX">關閉</button><button id="dlgEnd">結束作答</button></div></dialog>
-<div id="pet"><div id="bub" hidden><div id="words" role="status"></div><div id="menu" hidden><button id="keep" aria-pressed="false">麥克風</button><button id="vo" aria-pressed="true">出聲</button><button>唸題目</button><button>看答案</button><button>下一題</button><button>抽號碼</button><button>倒數 30 秒</button><button>大家的答案</button><button>口令表</button><button>聲音測試</button><input id="tell" autocomplete="off" aria-label="打字跟利歐說" placeholder="也可以打字：第二組加一分"></div></div>
+<div id="pet"><div id="bub" hidden><div id="words" role="status"></div><div id="menu" hidden><button id="keep" aria-pressed="false">麥克風</button><button id="vo" aria-pressed="true">出聲</button><button>唸題目</button><button>看答案</button><button>下一題</button><button>抽號碼</button><button>倒數 30 秒</button><button>大家的答案</button><button>口令表</button><button>聲音測試</button><button id="aiBtn">接上 Claude</button><input id="tell" autocomplete="off" aria-label="打字跟利歐說" placeholder="也可以打字：第二組加一分"></div></div>
 <div id="tags"><button id="mic" hidden></button><button id="petmenu" aria-label="利歐的選單">選單</button></div><button id="mute" hidden></button><button id="leo" data-s="idle" aria-label="小狗利歐，點牠下口令，按住可以拖動"><svg viewBox="0 0 240 250" aria-hidden="true" fill="none" stroke="#17384a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><g class="bob"><g class="tail"><path fill="#74b7d2" d="M158 201Q157 206 163 205Q168 204 174 203Q180 201 184 199Q188 196 192 192Q195 187 197 183Q198 178 199 173Q199 167 198 162Q198 158 193 154Q189 150 184 152Q179 154 179 159Q178 164 176 168Q175 173 170 176Q165 180 161 182Q157 184 158 190Q158 196 158 201Z"/></g>
 <path fill="#b4e6f1" d="M84 223Q79 222 79 217Q79 211 78 206Q77 201 78 195Q80 189 81 183Q82 178 83 173Q85 169 88 164Q92 159 95 156Q98 153 104 150Q109 148 115 147Q120 146 125 146Q130 146 135 147Q141 149 146 153Q150 156 153 161Q156 165 157 170Q159 175 161 180Q164 185 164 191Q165 196 165 201Q165 207 165 213Q164 219 160 221Q156 224 150 224Q145 225 139 225Q133 226 129 226Q124 226 118 227Q112 227 107 226Q101 226 96 225Q90 224 84 223Z"/>
 <path fill="#74b7d2" stroke="none" d="M130 155Q129 150 135 152Q141 155 145 158Q148 162 152 166Q156 170 158 175Q159 180 161 186Q162 191 161 196Q160 201 155 200Q149 199 146 196Q142 192 140 187Q137 182 134 177Q131 173 131 167Q130 161 130 155Z"/>
@@ -415,7 +416,7 @@ function sayIt(read,plan=best){const parts=spoken(read).match(/[^。！？!?]+[�
   talk.guard=setTimeout(done,4000+read.length*450);
   /* 一句一句說，句子之間會自然停頓；問句語調高一點。備用聲音不調語調，免得又失敗 */
   held=parts.map((p,k)=>{const u=new SpeechSynthesisUtterance(p);u.lang='zh-TW';if(v){u.voice=v;u.lang=v.lang}u.volume=S.vol??1;u.rate=S.rate||1;if(!simple)u.pitch=/[？?]/.test(p)?1.12:/[！!]/.test(p)?1.1:1.04;
-    u.onstart=()=>{if(hush!==id)return;begun=true;best=plan;if(dumb){dumb=false;badge()}clearTimeout(mood);$('leo').dataset.s='talk'};if(k===parts.length-1)u.onend=()=>begun?done():again();
+    u.onstart=()=>{if(hush!==id)return;begun=true;best=plan;if(dumb){dumb=false;badge()}clearTimeout(mood);$('leo').dataset.s='talk'};if(k===parts.length-1)u.onend=()=>{if(begun&&hush===id)fire();begun?done():again()};
     u.onerror=e=>{if(hush!==id||/cancel|interrupt/.test(e.error||''))return;if(e.error==='not-allowed'){waiting=read;rest();badge()}else if(!begun)again();else if(k===parts.length-1)done()};return u});
   const go=()=>{if(hush!==id)return;held.forEach(u=>speechSynthesis.speak(u));speechSynthesis.resume?.();talk.wait=setTimeout(()=>{if(!begun)again()},3000)};
   /* 剛取消就馬上說，瀏覽器有時會整句吃掉，所以隔一下再說 */
@@ -437,7 +438,7 @@ function menu(open){$('menu').hidden=!open;if(!open)$('bub').hidden=true}
 
 /* 語音輸入 */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,ear=false,awake=0;
-const NAME=/[利里力李莉立麗理禮黎離裡裏栗璃俐粒]\s*[歐毆鷗奧偶嘔]|\b(?:leo|rio)\b/i;
+const NAME=/[利里力李莉立麗理禮黎離裡裏栗璃俐粒]\s*[歐毆鷗奧偶嘔]|\b(?:leo|rio|lio|li ?o)\b|^\s*(?:嘿|嗨|欸|喂|hey|hi)?[，,\s]*(?:理由|里由|雷歐|淚歐|里奧|旅歐|綠歐|溜歐|劉歐|小狗)/i;
 const micErr=e=>({'not-allowed':'麥克風沒有開放。請按網址列左邊的圖示，允許麥克風。','service-not-allowed':'這個瀏覽器不能用語音，請改用 Edge 或 Chrome。','audio-capture':'找不到麥克風。','network':'語音辨識需要網路，現在連不上。'})[e];
 function hear(cont,cb){
   if(!SR){talk('這個瀏覽器不能聽我說話，請用 Edge 或 Chrome。');return null}
@@ -446,19 +447,37 @@ function hear(cont,cb){
 function mic(){const m=$('mic');m.hidden=!SR||!ear&&S.mic===undefined;m.className=ear?'':'off';m.textContent=ear?(Date.now()<awake?'請說':'叫「利歐」'):'麥克風關著';$('keep').setAttribute('aria-pressed',ear);if(ear){if(!talking&&$('leo').dataset.s==='idle')leo('listen')}else if($('leo').dataset.s==='listen')leo('idle')}
 function stopMic(){ear=false;const r=rec;rec=null;try{r&&r.abort()}catch{}mic()}
 /* 麥克風開著時：叫牠的名字才做事；剛點過牠，或剛叫過牠，10 秒內不用再叫名字 */
+/* 聽錯的同音字，照讀音改回上課會用的詞 */
+const SND={};for(const g of 'an安岸按俺案氨庵菴暗銨鞍諳鵪黯 ba八巴叭扒吧把拔爸芭疤捌笆跋靶罷霸壩灞 biao表婊彪標膘錶鏢鰾鑣 cen丞成臣呈岑忱沉辰承城疢乘宸涔秤晨逞陳曾琛程趁誠塵稱層撐澄瞋橙瞠諶騁懲櫬襯讖 cu出怵杵初促畜芻除粗絀處楮楚褚廚醋鋤儲歜簇黜礎蹙雛櫥躇蹴觸齣矗 da大打怛答搭達靼瘩褡韃 dan丹旦但疸耽訑啖啗淡蛋單氮彈憚撢誕擔澹膽簞 dao刀叨到倒島悼盜搗道裯稻導蹈燾禱 dian佃甸典店玷惦奠殿滇碘鈿電墊澱靛點顛巔癲 dou斗抖豆枓蚪陡鬥兜脰逗都痘竇 du妒杜肚度毒堵渡督睹嘟賭獨篤鍍瀆櫝牘犢讀髑蠹黷 dui兌堆隊碓對 er二儿而耳兒洱貳爾餌邇 fen丰分份吩汾奉忿氛芬封風俸峰粉紛烽逢棻焚馮楓蜂瘋鳳墳憤鋒奮諷糞縫豐 fu夫父付弗伕伏孚扶甫咐府彿怫拂斧服芙芣阜附俘氟訃負赴俯浮釜副匐婦涪符紼紱趺傅富幅復腑菔袱鈇腹孵福腐輔撫敷膚蝠複賦頫駙麩縛輻賻覆馥 hao好昊浩耗郝毫皓嗥號鄗蒿豪嚎壕濠蠔顥 ji几己及乩伋吉肌即圾妓岌忌技汲季芰亟急既洎紀計唧姬屐疾級脊記飢基寄寂悸祭嵇幾戟棘犄集勣嫉戢極楫畸跡麂暨箕際嘰畿瘠稽稷緝冀劑機激璣積輯髻擊擠濟磯績薊覬薺蹟雞鯽譏籍繼饑躋霽羈驥 jiu九久臼灸玖究咎疚糾柩赳韭酒救啾就廄揪舅鳩舊 ju句巨局車具居拒拘沮狙侷炬苣倨俱桔疽矩砠掬莒菊距鉅聚跼劇踞駒據橘鋸屨舉遽鞠颶齟懼 li力立吏利李里例戾俐俚哩娌栗浬狸荔唳梨犁理琍笠粒莉喱痢慄溧蜊裡漓蒞貍厲璃鋰黎曆歷澧罹勵隸癘禮釐離鯉壢瀝麗礪礫醴儷蠣蠡酈欐邐靂籬驪 liang良兩亮倆娘梁涼晾量粱樑諒輛糧魎孃釀 lin令另佞伶吝拎林泠昤玲苓凌您淋羚翎聆蛉陵琳菱賃鈴零寧綾領凜蔆鄰凝懍燐璘遴霖鴒嚀嶺擰濘獰磷臨檸轔藺齡櫺鱗麟靈躪 liu六牛妞忸扭柳流琉留紐硫鈕溜榴遛劉瘤瀏霤餾 miao妙杪眇秒苗描渺瞄廟緲藐邈 pin平乒牝坪拚品姘屏拼枰娉瓶貧萍評聘憑嬪蘋顰 qi七乞企圻岐杞汽迄其奇妻歧泣祁契柒砌祈祇氣耆訖豈起崎悽戚啟棄淇淒畦期棲棋欺琪琦萋祺旗漆綺齊慼槭器憩磧錡蹊臍騎麒鰭 san三山汕刪杉姍疝芟柵珊舢衫扇訕閃陝傘散善跚煽潸擅膳禪糝縿繕羶贍鱔 sang上尚晌桑商喪傷嗓裳殤賞觴 si十士尸巳氏世仕司史四失市矢石示寺式死伺似私豕事侍使兕始姒泗祀虱俟室屎屍思恃拭拾施是柿食師時舐耜逝斯絲視勢嗜嗣塒弒溼獅筮肆試詩軾飼飾實蝕誓嘶奭廝撕蝨適駟駛噬濕螫識釋鷥 su夙戍抒束叔俗述恕書梳殊素倏孰宿庶淑疏術速暑甦粟肅舒菽訴酥黍嗉塑溯署蜀鼠塾墅漱數樞熟蔬豎樹穌輸曙橾簌薯藷蘇屬贖囌 ti剃剔悌涕屜惕梯逖啼提替緹踢銻蹄嚏題體 wang亡尢王妄忘汪往旺枉罔惘望網輞魍 wei未危位尾味委威洧為畏胃韋娓桅偽偉偎唯尉帷惟喂圍幃渭猥萎逶微煨痿葦違維慰緯蔚衛諉謂濰薇褽闈餵鮪魏巍 wu兀五勿午毋戊伍圬汙污吾吳巫於武物侮屋唔悟捂烏務晤梧無嗚塢蜈寤舞誣誤嫵憮蕪鎢霧騖鵡鼯 xia下匣呷狎俠柙夏峽狹暇煆瑕遐瞎蝦轄霞黠 xian仙先弦秈咸祆限峴啣掀涎現絃舷莧陷閑閒嫌羨腺蜆僩銜銑嫻線賢憲暹縣險餡鮮獻霰鹹蘚纖顯 xiang向享巷庠相香祥廂湘翔象鄉項想詳像餉箱橡襄嚮瓖響饗鑲 yi一乙已弋刈以亦伊圯夷屹衣佚役抑沂矣迆邑依佾宜怡易咦咿奕姨帟弈疫羿迤倚栘浥益胰偯異痍移翌壹揖椅貽軼逸意溢睪義肄裔詣飴旖漪疑蜴億儀毅誼劓噫憶縊遺頤翳翼臆彝醫鎰繹藝蟻議譯囈懿驛 you又友尤右幼由有佑攸酉侑油囿宥幽柚疣祐悠莠游猶郵猷遊釉鈾誘憂牖魷優黝鼬 yuan元沅垣怨爰苑冤原員袁院淵媛援湲園圓源猿愿遠鳶緣鴛轅願騵 zong中仲宗忠盅重冢衷眾終棕傯塚腫種粽綜踵總縱鍾蹤鬃鐘 zou州舟肘走咒周妯宙帚冑奏洲紂胄啁晝陬揍粥軸週鄒皺縐鄹籀驟 zu主朮朱竹住佇助足侏卒拄杼注竺阻俎柱苧株珠祖祝租茱族渚硃組蛀逐煮筑蛛註詛貯誅跦箸銖諸豬駐築燭鏃躅鑄囑矚 zuo左佐作坐灼卓拙斫昨茁座捉桌祚酌做啄涿琢濁擢濯鐲'.split(' ')){const m=g.match(/^[a-zü]+/)[0];for(const c of g.slice(m.length))SND[c]=m}
+const snd=w=>[...w].map(c=>SND[c]||c).join(' ');
+const WORDS='單位 逗號 象限 坐標 倒數 計時 平移 對稱 原點 出題 答案 描點 讀點 分鐘 下一題 上一題'.split(' ').map(w=>[w,snd(w),w.length]);
+const MOVES='向右 向左 向上 向下 往右 往左 往上 往下'.split(' ').map(w=>[w,snd(w)]);
+const NUMS=Object.fromEntries([...'零一二三四五六七八九十兩'].map(c=>[snd(c),c]));
+const NC='[\\d零一二兩三四五六七八九十百點.]';
+const asNum=c=>/[\d零一二三四五六七八九十兩]/.test(c)?c:NUMS[snd(c)]||c;
+function fix(s){if(!s)return s;s=s.replace(/座標/g,'坐標').replace(/(艾克斯|愛克斯|叉叉)\s*(?=[軸坐])/g,'x ').replace(/[歪外]\s*(?=軸|坐標)/g,'y ').replace(/([xyXY])\s*([\u4e00-\u9fff])/g,(m,a,b)=>snd(b)===snd('軸')&&b!=='走'?a+' 軸':m);
+  let o='';for(let k=0;k<s.length;){const h=WORDS.find(([w,p,n])=>k+n<=s.length&&s.substr(k,n)!==w&&snd(s.substr(k,n))===p&&!(w==='逗號'&&!new RegExp(NC+'\\s*$').test(o)));if(h){o+=h[0];k+=h[2];continue}
+    const v=MOVES.find(([w,p])=>s.substr(k,2)!==w&&snd(s.substr(k,2))===p&&/^\s*(平?移|走|[\d一二兩三四五六七八九十])/.test(s.slice(k+2)));if(v){o+=v[0];k+=2;continue}o+=s[k++]}
+  s=o.replace(/([^\s，,])\s*逗號\s*(負?)([^\s，,])/g,(m,a,n,b)=>asNum(a)+'逗號'+n+asNum(b)).replace(/([\u4e00-\u9fff])(?=\s*單位)/g,c=>asNum(c)).replace(/([向往][左右上下](?:平?移動?|走)?)([\u4e00-\u9fff])/g,(m,a,b)=>a+(/[平移走動]/.test(b)?b:asNum(b)));
+  return s.replace(/[付父富副複婦復傅附](?=\s*[\d一二兩三四五六七八九十])/g,'負').replace(/(\d|[一二三四五六七八九十])\s*[苗渺妙](?![\u4e00-\u9fff]*的)/g,'$1秒').replace(/第\s*([\d一二三四五六七八九十])\s*[足族祖阻卒]/g,'第$1組').replace(/軸的?舉例/g,'軸的距離')}
+const KEYS=/倒數|計時|\d\s*(秒|分鐘)|[一二三四五六七八九十]\s*(秒|分鐘)|[上下]一題|答案|象限|組.*分|抽|描點|平移|坐標|單位|軸|出題/;
+const score=c=>{const q=parseQ(joined(c));return q&&!q.err?3:S.learn?.[plainT(c)]?3:KEYS.test(c)?1:0};
+const plainT=c=>c.replace(/[，,。！!？?\s]/g,'');
+const bestOf=a=>a.reduce((x,y)=>score(y)>score(x)?y:x);
 let follow7=0,after=0,soft=0,expect='',tries=0,part='',partAt=0;
 /* 牠回話的時候不計時，說完才開始等你說 */
 const waitFor=ms=>{after=ms;awake=Date.now()+ms+(voiceOn?20000:0);mic()};
 const joined=c=>(part&&Date.now()-partAt<12000?part+'，':'')+c;
 const softOk=c=>{const t=c.replace(/[，,。！!？?\s]/g,''),q=parseQ(joined(c));return q&&!q.err||/^(看|公布)?答案$|^[上下]一題$|^再說一次$|^為什麼$|^停$/.test(t)};
 /* 聽到一句話：先看是不是題目；只說了一半就等你說完 */
-function heard(c){const t=c.replace(/[，,。！!？?\s]/g,'');menu(false);awake=0;after=0;
+function heard(c){c=fix(c);if(S.learn?.[plainT(c)])c=S.learn[plainT(c)];const t=c.replace(/[，,。！!？?\s]/g,'');menu(false);awake=0;after=0;
   if(expect==='y'){const go2=pend;expect='';pend=null;if(/^(對|是|好|要|嗯|可以|沒錯|yes|ok)/i.test(t)&&t.length<6){go2&&go2();mic();return}if(/^(不|沒有|算了)/.test(t)&&t.length<6){talk('好。');mic();return}}
-  if(expect==='t'){expect='';const n=secondsIn(c);if(n){countdown(n);talk(`好，${mmss(n)}，開始。`);mic();return}if(/開始|往上/.test(t)){countUp();talk('開始計時。');mic();return}}
+  if(expect==='t'){expect='';const n=secondsIn(c);if(n){countdown(n,true);talk(`${mmss(n)}，開始！`);mic();return}if(/開始|往上/.test(t)){countUp(0,true);talk('開始計時。');mic();return}}
   if(expect&&/^(不用|取消|算了|沒事)/.test(t)){expect='';tries=0;part='';endPreview();talk('好，那先不出題。');mic();return}
   /* 一次說兩件事 */
   const bits=c.split(/然後再?|接著|順便|並且/).map(x=>x.replace(/^[，,\s]+|[，,\s]+$/g,'')).filter(Boolean);
   const timed=bits.slice(1).some(b=>secondsIn(b)||/計時|倒數/.test(b));
+  if(bits.length>1&&!timed&&aiOn()&&!parseQ(joined(c))&&!expect){askAI(c);mic();return}
   if(bits.length>1&&(timed||!parseQ(joined(c))&&!expect)){const got=hold=[],b0=joined(bits[0]),ask=expect==='q'&&parseQ(b0);part='';tries=0;
     try{if(ask){expect='';ownGo(b0,false)}else command(bits[0]);bits.slice(1).forEach(b=>command(b))}finally{hold=null}
     if(got.length)talk(got.map(g=>g[0].replace(/[。]?$/,'。')).join(''),got.map(g=>(g[1]===undefined?g[0]:g[1]).replace(/[。？?]?$/,m=>m||'。')).join(''));mic();return}
@@ -470,16 +489,23 @@ function heard(c){const t=c.replace(/[，,。！!？?\s]/g,'');menu(false);awake
     if(!known&&expect==='q'&&t.length>=6){expect='';tries=0;part='';freeQ(all);mic();return}
     if(!known&&++tries<3){waitFor(15000);talk('題目我沒聽清楚，再說一次好嗎？');mic();return}expect='';tries=0}
   const mark=PREV;command(c);if(mark&&PREV===mark)endPreview();mic()}
-function startMic(){if(ear)return;const r=hear(true,(t,alts=[t])=>{const named=alts.find(a=>NAME.test(a));
+/* 短口令說完就做，不等瀏覽器判斷整句結束 */
+let early='',earlyT=0,earlyAt=0;
+const quick=c=>{const t=plainT(c);if(/然後|接著|順便/.test(t))return false;return/^(看|公布)?答案$|^[上下]一題$|^(停|暫停|繼續|停止計時|開始計時)$|^抽號碼$/.test(t)||/(計時|倒數).*(秒|分鐘|分半)$/.test(t)&&secondsIn(c)>0};
+function startMic(){if(ear)return;const r=hear(true,(t,alts=[t])=>{alts=alts.map(fix);t=alts[0];
+    /* 已經搶先做了，最後結果只處理多出來的話 */
+    if(early){const e0=early;early='';clearTimeout(earlyT);if(Date.now()-earlyAt<6000){const x=plainT(t.replace(NAME,'')),y=plainT(e0);if(x.length-y.length<3)return;const cut=t.search(/然後|接著|順便|並且/);if(cut<0)return;heard(t.slice(cut).replace(/^(然後再?|接著|順便|並且)/,''));return}}
+    const nd=alts.filter(a=>NAME.test(a)),named=nd.length?bestOf(nd):'';
     if(talking){if(!named||NAME.test(lastSay))return;hush++;talking=false;speechSynthesis.cancel()}
     if(named){const m=named.match(NAME),c=named.slice(m.index+m[0].length).replace(/^[，,。！!？? ]+/,'');
       if(/^(啊|呀|喂|在嗎|在不在|你好|哈囉|我問你|問你)?[。？！?!]?$/.test(c)){expect='';part='';waitFor(12000);talk(pickOne(['在，怎麼了？','嗯？請說。','我在，請說。','來了，什麼事？']));leo('listen');return}
       part='';expect='';heard(c);return}
-    if(Date.now()<awake){heard(alts.find(a=>parseQ(joined(a)))||t);return}
+    if(Date.now()<awake){heard(bestOf(alts));return}
     if(Date.now()<soft){const a=alts.find(softOk);if(a)heard(a)}});
   if(!r)return;
   /* 正在聽你說的時候，把聽到的字即時顯示出來 */
-  const base=r.onresult;r.interimResults=true;r.onresult=e=>{let t='';for(let k=e.resultIndex||0;k<e.results.length;k++)t+=e.results[k][0].transcript;
+  const base=r.onresult;r.interimResults=true;r.onresult=e=>{let t='';for(let k=e.resultIndex||0;k<e.results.length;k++)t+=e.results[k][0].transcript;t=fix(t);
+    clearTimeout(earlyT);if(!talking&&!e.results[e.results.length-1].isFinal&&!early){const n0=t.match(NAME),c0=n0?t.slice(n0.index+n0[0].length).replace(/^[，,。\s]+/,''):t;if((n0||Date.now()<awake)&&quick(c0))earlyT=setTimeout(()=>{if(talking)return;early=c0;earlyAt=Date.now();heard(c0)},650)}
     if($('heardS'))$('heardS').textContent=t;else if(!talking&&(Date.now()<awake||NAME.test(t))&&$('menu').hidden){const nm=t.match(NAME);if(Date.now()<awake||nm)preview(nm?t.slice(nm.index+nm[0].length).replace(/^[，,。\s]+/,''):t);clearTimeout(quiet);$('words').className='';$('words').textContent=t+'…';$('bub').hidden=false;quiet=setTimeout(()=>$('bub').hidden=true,5000);if(Date.now()<awake)awake=Math.max(awake,Date.now()+4000)}
     base(e)};
   rec=r;ear=true;S.mic=true;save();mic();let bad=false;
@@ -566,11 +592,17 @@ function showClock(until,fresh){clearInterval(clock);clock=0;end=until;const c=$
   clock=setInterval(tick,200);tick();btn()}
 /* 碼表：往上數 */
 const mmss=k=>(k>=60?`${Math.floor(k/60)} 分`:'')+(k%60||k<60?`${k>=60?' ':''}${k%60} 秒`:'');
-function countUp(from=0){clearInterval(clock);end=0;held2=0;upAt=Date.now()-from*1000;const c=$('clock');c.className='start';const tick=()=>{const k=Math.floor((Date.now()-upAt)/1000);c.hidden=false;c.textContent=Math.floor(k/60)+':'+String(k%60).padStart(2,'0')};clock=setInterval(tick,200);tick();btn();push()}
-function stopClock(){upAt=0;clearInterval(clock);clock=0;end=0;$('clock').hidden=true;btn()}
+function countUp(from=0,wait){if(wait){hold0('0:00',()=>countUp());return}clearInterval(clock);end=0;held2=0;upAt=Date.now()-from*1000;const c=$('clock');c.className='start';const tick=()=>{const k=Math.floor((Date.now()-upAt)/1000);c.hidden=false;c.textContent=Math.floor(k/60)+':'+String(k%60).padStart(2,'0')};clock=setInterval(tick,200);tick();btn();push()}
+function stopClock(){ready0=null;clearInterval(readyT);upAt=0;clearInterval(clock);clock=0;end=0;$('clock').hidden=true;btn()}
 const btn=()=>$('tgo').textContent=clock?'停止':'開始';
 let audio=null;function beep(hz=[880,880,880],gap=.35){try{audio||=new AudioContext();hz.forEach((h,k)=>{const t=k*gap;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=h;g.gain.value=.15;o.connect(g).connect(audio.destination);o.start(audio.currentTime+t);o.stop(audio.currentTime+t+.2)})}catch{}}
-function countdown(n){menu(false);n=Math.max(1,Math.min(3600,Math.round(n)));$('tmin').value=Math.floor(n/60);$('tsec').value=n%60;S.sec=n;save();try{audio||=new AudioContext();audio.resume()}catch{}showClock(Date.now()+n*1000,true);push()}
+/* 利歐說完「開始」，時間才開始走 */
+let ready0=null,readyT=0;
+function fire(){if(!ready0)return;const f=ready0;ready0=null;clearInterval(readyT);f()}
+function whenQuiet(fn){ready0=null;clearInterval(readyT);if(STU||!voiceOn||!window.speechSynthesis||navigator.userActivation&&!navigator.userActivation.hasBeenActive){fn();return}
+  ready0=fn;const t0=Date.now();let seen=false;readyT=setInterval(()=>{if(talking)seen=true;const dt=Date.now()-t0;if(seen&&!talking||!seen&&dt>500||dt>25000)fire()},60)}
+const hold0=(txt,fn)=>{clearInterval(clock);end=0;upAt=0;held2=0;clock=-1;const c=$('clock');c.className='start';c.hidden=false;c.textContent=txt;btn();whenQuiet(fn)};
+function countdown(n,wait){if(wait){n=Math.max(1,Math.min(3600,Math.round(n)));try{audio||=new AudioContext();audio.resume()}catch{}hold0(Math.floor(n/60)+':'+String(n%60).padStart(2,'0'),()=>countdown(n));return}menu(false);n=Math.max(1,Math.min(3600,Math.round(n)));$('tmin').value=Math.floor(n/60);$('tsec').value=n%60;S.sec=n;save();try{audio||=new AudioContext();audio.resume()}catch{}showClock(Date.now()+n*1000,true);push()}
 $('tgo').onclick=()=>{if(clock){stopClock();push();return}const n=(+$('tmin').value||0)*60+(+$('tsec').value||0);if(n>0)countdown(n);else talk('先填要倒數幾分幾秒。')};
 $('timer').onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&!clock)$('tgo').click()};
 const press=(id,no)=>{const b=$(id);if(b.hidden||b.disabled){talk(no);return false}b.click();return true};
@@ -586,8 +618,8 @@ function timing(raw,t){const n=secondsIn(raw),yes=w=>{talk(w);return true};if(/�
   if(/(過了|花了|用了|經過)(多久|多少時間|幾分|幾秒)/.test(t))return yes(upAt?`過了 ${mmss(Math.floor((Date.now()-upAt)/1000))}。`:clock?`過了 ${mmss(Math.max(0,total-Math.ceil((end-Date.now())/1000)))}。`:'現在沒有在計時。');
   if(/停|結束|關掉|取消|不用/.test(t)&&/計時|倒數|時間|碼表|鬧鐘/.test(t)||/^(停|停下來|停止|好了停)$/.test(t)){if(!clock&&!held2)return yes(t.length<5?'好。':'現在沒有在計時。');const w=upAt?`好，總共 ${mmss(Math.floor((Date.now()-upAt)/1000))}。`:'好，停下來了。';stopClock();held2=0;push();return yes(w)}
   if(/(再|多|加|延長)/.test(t)&&clock&&n&&!upAt){showClock(Math.min(end+n*1000,Date.now()+36e5));push();return yes(`好，多加 ${mmss(n)}。`)}
-  if(/碼表|往上數|正數/.test(t)||/開始計時|幫我計時$|計時開始/.test(t)&&!n){countUp();return yes('開始計時。')}
-  if(n&&(/倒數|計時|定時|鬧鐘|提醒|叫我|時間到/.test(t)||/(分鐘|秒).*(後|開始|討論|想|作答|寫)/.test(t)||/(給|討論|想|休息|思考|作答).*(分鐘|秒)/.test(t)||/^[\d零一二兩三四五六七八九十半分鐘秒]+$/.test(t))){countdown(n);return yes(`好，${mmss(n)}，開始。`)}
+  if(/碼表|往上數|正數/.test(t)||/開始計時|幫我計時$|計時開始/.test(t)&&!n){countUp(0,true);return yes('開始計時。')}
+  if(n&&(/倒數|計時|定時|鬧鐘|提醒|叫我|時間到/.test(t)||/(分鐘|秒).*(後|開始|討論|想|作答|寫)/.test(t)||/(給|討論|想|休息|思考|作答).*(分鐘|秒)/.test(t)||/^[\d零一二兩三四五六七八九十半分鐘秒]+$/.test(t))){countdown(n,true);return yes(`${mmss(n)}，開始！`)}
   if(/^(幫我)?(倒數|計時|設定?時間|設?計時器?|倒數計時)$/.test(t)){expect='t';waitFor(12000);return yes('要多久？')}
   return false}
 
@@ -620,9 +652,31 @@ function makeQ(t){const R=n=>Math.floor(Math.random()*n),I=()=>{let v=0;while(!v
 
 /* 聽不懂時，猜最像的口令 */
 let pend=null;
-const near=t=>{const g=x=>{const a=[];for(let k=0;k<x.length-1;k++)a.push(x.slice(k,k+2));return a},A=g(t);let best=['',0];for(const c of HELP.flatMap(h=>h[1])){const b=c.replace(/[，,\s]/g,'');if(b.length>9)continue;const B=g(b),n=A.filter(x=>B.includes(x)).length,v=2*n/(A.length+B.length||1);if(v>best[1])best=[c,v]}return best[1]>=.45?best[0]:''};
-function unknown(raw){const c=near(raw.replace(/[，,。！!？?\s]/g,''));
-  if(c){pend=()=>command(c);expect='y';waitFor(9000);talk(`你是要「${c}」嗎？`);return}
+const near=t=>{const g=x=>{x=x.replace(/是?什麼|怎麼|多少|可以/g,'');const a=[];for(let k=0;k<x.length-1;k++)a.push(x.slice(k,k+2));return a},A=g(t);let best=['',0];for(const c of HELP.flatMap(h=>h[1])){const b=c.replace(/[，,\s]/g,'');if(b.length>9)continue;const B=g(b),n=A.filter(x=>B.includes(x)).length,v=2*n/(A.length+B.length||1);if(v>best[1])best=[c,v]}return best[1]>=.45?best[0]:''};
+/* ===== Claude：自己不會的，交給後台問 Claude（金鑰只在後台） ===== */
+let aiOff='',aiId=0,fromAI=false;const chat=[];
+const aiKey=()=>L.key||kept('leoKey')||'',aiOn=()=>!STU&&ready&&!!aiKey()&&!aiOff;
+const AIERR={key:'密碼不對。',bad:'後台還是舊版。請貼上新的後台程式碼，再部署新版本。',nokey:'後台還沒有填 Claude 的金鑰。',limit:'今天問 Claude 的次數用完了。',auth:'Claude 的金鑰不對，或被停用了。',money:'Claude 的額度用完了，要儲值。',busy:'Claude 現在很忙，等一下再試。',perm:'後台還沒有允許連到 Claude。請在後台執行一次「測試Claude」。',net:'連不上後台。',ai:'Claude 沒有回答，請再試一次。'};
+function aiTag(){const b=$('aiBtn');b.textContent=aiOn()?'Claude 已接上':'接上 Claude';b.setAttribute('aria-pressed',aiOn())}
+async function askAI(raw){const id=++aiId;clearTimeout(quiet);$('words').className='';$('words').textContent=raw+'　…讓我想一下';$('bub').hidden=false;leo('listen');
+  const now=names[S.tab]+'；黑板上的題目：'+plain(askOf(S.tab,S.i[S.tab])||'').slice(0,200)+(shown?'（已公布答案）':'（還沒公布答案）');
+  const r=await Promise.race([call({a:'ask',key:aiKey(),q:raw.slice(0,400),now,chat:chat.slice(-6),cmds:HELP.flatMap(h=>h[1]).join('、')}),new Promise(k=>setTimeout(()=>k({err:'ai'}),30000))]);
+  if(id!==aiId)return;
+  if(r.err){if(/^(key|bad|nokey|auth|money|limit|perm)$/.test(r.err)){aiOff=r.err;aiTag()}talk(AIERR[r.err]||AIERR.ai);mic();return}
+  chat.push({q:raw.slice(0,200),a:String(r.say||(r.do||[]).join('、')).slice(0,300)});
+  const say=String(r.say||'').replace(/[*#`_]/g,'').slice(0,400),got=hold=[];fromAI=true;
+  try{for(const c of(Array.isArray(r.do)?r.do:[]).slice(0,4))command(fix(String(c).slice(0,80)));
+    const b=String(r.board||'').trim().slice(0,90);if(b){freeQ(b);if(S.own&&S.own.k==='t'&&r.ans){S.own.r=String(r.ans).slice(0,80)}}}finally{hold=null;fromAI=false}
+  const done=got.filter(g=>g[0]!=='請大家回答。'),A=[say,...(say?[]:done.map(g=>g[0]))].filter(Boolean).join(''),B=[say,...(say?[]:done.map(g=>g[1]))].filter(Boolean).join('');
+  if(/[？?]\s*$/.test(say))waitFor(12000);
+  talk(A||(r.board?'題目寫好了。':'好。'),B||(r.board?'題目寫好了，大家想想看。':'好。'));if(say){clearTimeout(quiet);quiet=setTimeout(()=>$('bub').hidden=true,Math.max(6000,say.length*330));$('words').insertAdjacentHTML('beforeend','<small class="ai">Claude（AI）回答</small>')}mic()}
+function aiDlg(){$('dlgIn').innerHTML='<h2>接上 Claude</h2><p>接上以後，利歐不會的事都會問 Claude。說給利歐的話會送到 Claude，請不要說學生的名字或個資。</p>'+(aiOff?`<p class="cr">${AIERR[aiOff]||''}</p>`:'')+'<form id="aiForm"><label for="aiPw">這一班的密碼（在試算表「設定」）</label><input id="aiPw" type="password" autocomplete="current-password"><button class="main">接上</button><p id="aiWhy" class="cr"></p></form>';$('dlgEnd').hidden=true;if(!$('dlg').open)$('dlg').showModal();
+  $('aiForm').onsubmit=async e=>{e.preventDefault();e.stopPropagation();const key=$('aiPw').value.trim();$('aiWhy').textContent='連線中…';const w=await call({a:'ask',key,ping:1},2);if(!$('aiWhy'))return;if(w.err){$('aiWhy').textContent=AIERR[w.err]||AIERR.net;return}
+    kept('leoKey',key);aiOff='';aiTag();$('dlg').close();talk('接上了，有問題都可以問我。')}}
+$('aiBtn').onclick=()=>{menu(false);aiDlg()};setTimeout(aiTag);
+
+function unknown(raw){if(aiOn()&&!fromAI){askAI(raw);return}if(fromAI)return;const c=near(raw.replace(/[，,。！!？?\s]/g,''));
+  if(c){pend=()=>{const k=plainT(raw),L0=S.learn||={};if(k.length>2&&Object.keys(L0).length<80)L0[k]=c;save();command(c)};expect='y';waitFor(9000);talk(`你是要「${c}」嗎？`);return}
   leo('oops');if(raw.replace(/\s/g,'').length>=8){const x=raw;pend=()=>freeQ(x);expect='y';waitFor(9000);talk(`我聽到「${raw}」。`,'這個我不會。要把它當成題目，寫給大家看嗎？')}
   else talk(`我聽到「${raw}」，這個我還不會。`,pickOne(['不好意思，這個我還不會。','抱歉，我沒聽懂，可以再說一次嗎？']))}
 /* 老師說什麼就寫什麼 */
@@ -678,7 +732,7 @@ function more(raw,t,d){let m;const yes=(a,b)=>{talk(a,b);return true};
   if(/大聲/.test(t)){const full=(S.vol??1)>=1;S.vol=Math.min(1,(S.vol??1)+.25);voiceOn=true;vo();save();return yes(full?'已經最大聲了，請調電腦音量。':'好，大聲一點。')}
   if(/小聲/.test(t)){S.vol=Math.max(.25,(S.vol??1)-.25);save();return yes('好，小聲一點。')}
   if(/換.*聲音|換個聲/.test(t)){const a=zhVoices();if(a.length<2)return yes('這台電腦只有一種中文聲音。');best=0;S.plan=0;S.vname=a[(a.indexOf(nowVoice())+1)%a.length].name;save();return yes('換成這個聲音，你覺得好聽嗎？')}
-  if(/(還剩|剩下|還有)(多久|多少時間|幾分|幾秒)/.test(t)){const k=Math.ceil((end-Date.now())/1000);return yes(clock&&k>0?`還有${k>=60?` ${Math.floor(k/60)} 分`:''}${k%60?` ${k%60} 秒`:'鐘'}。`:'現在沒有倒數。')}
+  if(/(還剩|剩下|還有)(多久|多少時間|幾分|幾秒)/.test(t)){const k=Math.ceil((end-Date.now())/1000);return yes(upAt?`過了 ${mmss(Math.floor((Date.now()-upAt)/1000))}。`:clock&&k>0?`還有${k>=60?` ${Math.floor(k/60)} 分`:''}${k%60?` ${k%60} 秒`:'鐘'}。`:'現在沒有倒數。')}
   if(clock&&/(再|多|加|延長)/.test(t)&&!/組/.test(t)&&(m=d.match(/(?:(\d+)分鐘?)?(?:(\d+)秒)?$/))&&(m[1]||m[2])){const n=(+m[1]||0)*60+(+m[2]||0);showClock(Math.min(end+n*1000,Date.now()+36e5));push();return yes('時間加長了。')}
   if(!clock&&/^(再|多|延長).*(分鐘|秒)/.test(t))return yes('現在沒有倒數。');
   if(m=t.match(/(下|上)一?個?(活動|單元)/)){S.tab=(S.tab+(m[1]==='下'?1:names.length-1))%names.length;fresh();return yes(names[S.tab])}
@@ -709,6 +763,8 @@ function command(raw){if(expect==='y')expect='';
   if(/問你|考你|問一題|有(一個|個)?問題/.test(t)&&!pairOf(raw)){expect='a';tries=0;part='';waitFor(15000);talk('好，你問。');return}
   {const q=parseQ(raw.replace(NAME,''));if(q){ownGo(raw.replace(NAME,''),true);return}}
   if(timing(raw.replace(NAME,''),t))return;
+  /* 長句子交給 Claude 判斷，比關鍵字準 */
+  if(aiOn()&&!fromAI&&t.length>11&&!HELP.some(h=>h[1].some(c=>plainT(c)===t))){askAI(raw);return}
   if(more(raw,t,d))return;
   if(/下一?題|再(來|出)?一題/.test(t)&&S.tab===7){expect='q';tries=0;part='';waitFor(15000);talk('好，下一題請說。');return}
   if(/下一?[題個張]/.test(t)){if(press('next','這是最後一題了。'))say2('下一題');return}
@@ -722,7 +778,7 @@ function command(raw){if(expect==='y')expect='';
   if(/抽/.test(t)){$('draw').click();talk($('num').textContent+' 號');return}
   if(!/[加扣減]/.test(d)&&(m=d.match(/(\d)組(?:得|拿)?(\d+)分/)))m=[0,m[1],'加',m[2]];else m=d.match(/(\d)組?(加|扣|減)(\d+)?/);
   if(m){const k=m[1]-1,n=Math.min(20,+(m[3]||1));if(!(k in S.score)){talk('沒有這一組。');return}S.score[k]=Math.max(0,S.score[k]+(m[2]==='加'?n:-n));teams();talk(`第 ${k+1} 組${m[2]==='加'?'加':'扣'} ${n} 分`);return}
-  if(m=d.match(/倒數(?:(\d+)分鐘?(半)?)?(?:(\d+)秒?)?/)){const n=(+m[1]||0)*60+(m[2]?30:0)+(+m[3]||0);if(n){countdown(n);talk('開始倒數。')}else $('tgo').click();return}
+  if(m=d.match(/倒數(?:(\d+)分鐘?(半)?)?(?:(\d+)秒?)?/)){const n=(+m[1]||0)*60+(m[2]?30:0)+(+m[3]||0);if(n){countdown(n,true);talk('開始倒數。')}else $('tgo').click();return}
   if(/停/.test(t)&&clock){stopClock();push();talk('停。');return}
   if(/qr|掃碼|加入|學生作答/i.test(t)){$('openLive').click();return}
   if(/安靜|不要說話|靜音/.test(t)){voiceOn=false;speechSynthesis?.cancel();vo();talk('好。');return}
@@ -768,7 +824,7 @@ const readOwn=t=>{try{const q=JSON.parse(t.slice(1));if(q.k==='t')return typeof 
 const lab=(t,v)=>{if((t===1||t===2)&&/^-?[\d.]+,-?[\d.]+$/.test(v))return pt(...v.split(','));if(t===3&&/^[0-6]$/.test(v))return zoneName(+v);if(t===5)return v==='0'?'同意':v==='1'?'不同意':v;return v};
 const full=(q,text)=>{const t=+q[0],i=+q.slice(2);if(t===6){const o=/^§/.test(text||'')&&readOwn(text);return o?'老師出題：'+ownAsk(o).replace(/<br>/g,' ').replace(/<[^>]+>/g,''):text||''}if(!asks(t)||!(i<lens[t]))return'';const k=S.tab,j=S.i[t];S.tab=t;S.i[t]=i;const s=askOf(t,i).replace(/<br>/g,' ').replace(/<[^>]+>/g,'');S.tab=k;S.i[t]=j;return names[t]+' '+(i+1)+'：'+s};
 let sent='',busy=false;
-async function push(){if(!L.on||busy||PREV)return;const o={s:L.s,q:asks(S.tab)&&(S.tab!==6||S.free)&&(S.tab!==7||S.own)?qid():S.tab+'-x',ans:want(),text:sendText(),rev:shown,title:asks(S.tab)?full(qid(),sendText()):''},j=JSON.stringify([o,end]);o.left=end?Math.max(0,end-Date.now()):0;
+async function push(){if(!L.on||busy||PREV)return;const o={s:L.s,q:asks(S.tab)&&(S.tab!==6||S.free)&&(S.tab!==7||S.own)?qid():S.tab+'-x',ans:S.tab===7&&S.own?.k==='t'&&!S.own.c?'':want(),text:sendText(),rev:shown,title:asks(S.tab)?full(qid(),sendText()):''},j=JSON.stringify([o,end]);o.left=end?Math.max(0,end-Date.now()):0;
   if(j===sent)return;busy=true;const r=await call({a:'set',key:L.key,...o},3);busy=false;L.bad=!!r.err;if(r.ok){sent=j;push()}live()}
 async function poll(){if(L.on&&!document.hidden){push();if(asks(S.tab)&&!busy){const q=qid(),r=await call({a:'board',key:L.key});L.bad=!!r.err;if(!r.err&&r.q===q&&q===qid()){const ch=JSON.stringify(r.v)!==JSON.stringify(L.v)||L.q!==q;L.n=r.n;L.v=r.v;L.q=q;if(ch)crowd();else live()}else live()}}
   setTimeout(poll,3000)}
@@ -800,7 +856,7 @@ $('dlg').addEventListener('submit',async e=>{e.preventDefault();const key=$('pw'
   const cls=w.cls||typedCls,z=new Date(),p=n=>String(n).padStart(2,'0'),s=`${z.getFullYear()}-${p(z.getMonth()+1)}-${p(z.getDate())} ${p(z.getHours())}:${p(z.getMinutes())}${cls?' '+cls:''}`;
   const r=await call({a:'set',key,s,q:'x',rev:false},3);
   if(!r.ok){$('why').textContent=r.err==='key'?'密碼不對。':'連不上後台，檢查部署的存取權是不是「所有人」。';return}
-  Object.assign(L,{on:true,c:w.c||1,s,key,n:0,v:[],q:'',show:false});sent='';kept('leoLive',{s,key,c:L.c});dlg();fresh()});
+  Object.assign(L,{on:true,c:w.c||1,s,key,n:0,v:[],q:'',show:false});aiOff='';aiTag();sent='';kept('leoLive',{s,key,c:L.c});dlg();fresh()});
 
 /* 學生手機 */
 let mine='',draft='',myNo=0,cur=null;
