@@ -59,7 +59,7 @@ main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp
 <main>
   <svg id="board" viewBox="-290 -290 580 580" tabindex="0" role="application" aria-label="黑板。點一下可以標點，也可以用方向鍵移動"></svg>
   <section id="panel" aria-live="polite">
-    <h2 id="title"></h2>
+    <div id="top"><h2 id="title"></h2><div id="clock" role="timer" hidden></div></div>
     <p id="ask"></p>
     <div id="extra"></div>
     <div class="row">
@@ -88,6 +88,7 @@ main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp
 <section id="ledge" aria-label="計分與抽號碼">
   <div id="teams"></div>
   <div class="row"><button id="less" aria-label="減少一組">少一組</button><button id="more" aria-label="增加一組">多一組</button><button id="zero">分數歸零</button></div>
+  <div class="row" id="timer"><label for="tmin">倒數</label><input id="tmin" inputmode="numeric" value="1" aria-label="分鐘"> 分 <input id="tsec" inputmode="numeric" value="0" aria-label="秒"> 秒 <button id="tgo">開始</button></div>
   <div id="lot"><label for="max">全班人數</label><input id="max" inputmode="numeric" value="28"><button id="draw">抽號碼</button><span id="num" aria-live="polite">？</span></div>
 </section>
 <style>
@@ -119,6 +120,10 @@ dialog h2{font-size:32px;line-height:1.2;margin-bottom:10px}dialog form{display:
 #words{font-size:21px;line-height:1.35;overflow-wrap:anywhere}#words.big{font-size:64px;line-height:1;text-align:center}
 #menu{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#menu button{border-color:#26313a;padding:2px 10px;font-size:17px}#menu [aria-pressed=true]{background:#c63d32;color:#fff;border-color:#c63d32}#menu input{flex:1 1 100%;background:#fff;border-color:#26313a}
 #mic{position:absolute;left:50%;translate:-50% 0;bottom:100%;background:#c63d32;color:#fff;padding:0 10px;font-size:15px;white-space:nowrap;border-radius:3px}
+#top{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;justify-content:space-between}
+#clock{font-size:clamp(64px,8vw,104px);line-height:1;font-weight:700;color:var(--x);font-variant-numeric:tabular-nums;white-space:nowrap}#clock.hurry{color:var(--red);animation:beat 1s infinite}#clock.over{color:var(--red);font-size:clamp(44px,5vw,64px)}@keyframes beat{50%{transform:scale(1.08)}}
+#clock.start{animation:start 1.1s ease-out}@keyframes start{from{transform:translate(-20vw,20vh) scale(2.4)}40%{transform:translate(-20vw,20vh) scale(2.4)}}body.stu #clock.start{animation:none}
+#timer{gap:6px}#timer input{width:56px;text-align:center}
 /* 學生手機 */
 body.stu header nav,body.stu #full,body.stu #ledge,body.stu #reveal,body.stu #prev,body.stu #next,body.stu #count,body.stu #openLive,body.stu #live,body.stu #crowd,body.tea header,body.tea #class,body.tea #ledge,body.tea #pet{display:none!important}
 body.stu main{grid-template-columns:minmax(0,1fr);max-width:560px;padding-bottom:130px}body.stu.noboard #board{display:none}body.stu #check{font-size:22px;padding:6px 32px}body.stu #extra button{flex:1 1 40%}
@@ -308,7 +313,7 @@ function hint(a,p){
   return x===m?'左右對了，再看上下。':y===n?'上下對了，再看左右。':S.tab===2?'從起點開始，一步一步數。':'從原點開始，一步一步數。';
 }
 const go=()=>{save();panel();draw();if(!STU&&L.on){push();crowd()}};
-const fresh=()=>{L.show=false;L.hid.clear();ans=null;shown=false;msg='';go()};
+const fresh=()=>{if(!clock)$('clock').hidden=true;L.show=false;L.hid.clear();ans=null;shown=false;msg='';go()};
 
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b){S.tab=+b.dataset.t;fresh()}};
 $('prev').onclick=()=>{S.i[S.tab]--;fresh()};$('next').onclick=()=>{S.i[S.tab]++;fresh()};
@@ -390,10 +395,18 @@ const D='零一二三四五六七八九';
 const digits=s=>s.replace(/兩/g,'二').replace(/[零一二三四五六七八九]?十[一二三四五六七八九]?/g,m=>{const[a,b]=m.split('十');return String((a?D.indexOf(a):1)*10+(b?D.indexOf(b):0))}).replace(/[零一二三四五六七八九]/g,c=>D.indexOf(c)).replace(/(\d)\s*點\s*(\d)/g,'$1.$2').replace(/[負−－]\s*/g,'-');
 const pairOf=s=>{const m=digits(s).match(/-?\d+(?:\.\d+)?/g);if(!m)return null;if(m.length===2)return m.map(Number);
   const one=m.length===1&&m[0].match(/^(-?\d)(\d)$/);return one?[+one[1],+one[2]]:null};
-let clock=0;
-function countdown(n){clearInterval(clock);const end=Date.now()+n*1000,w=$('words');menu(false);
-  const tick=()=>{const k=Math.max(0,Math.ceil((end-Date.now())/1000));clearTimeout(quiet);$('bub').hidden=false;w.className='big';w.textContent=k>=60?Math.floor(k/60)+':'+String(k%60).padStart(2,'0'):k;if(!k){clearInterval(clock);clock=0;talk('時間到！')}};
-  clock=setInterval(tick,250);tick()}
+let clock=0,end=0;
+/* 倒數：投影和學生手機都用這個；結束只提醒，不會自動停止作答 */
+function showClock(until,fresh){clearInterval(clock);clock=0;end=until;const c=$('clock');c.className=fresh?'start':'';
+  const tick=()=>{const k=Math.max(0,Math.ceil((end-Date.now())/1000));c.hidden=false;c.textContent=k?Math.floor(k/60)+':'+String(k%60).padStart(2,'0'):'時間到';
+    if(k<=10&&k)c.className='hurry';if(!k){clearInterval(clock);clock=0;end=0;c.className='over';btn();if(!STU){beep();talk('時間到！')}}};
+  clock=setInterval(tick,200);tick();btn()}
+function stopClock(){clearInterval(clock);clock=0;end=0;$('clock').hidden=true;btn()}
+const btn=()=>$('tgo').textContent=clock?'停止':'開始';
+let audio=null;function beep(){try{audio||=new AudioContext();[0,.35,.7].forEach(t=>{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(audio.destination);o.start(audio.currentTime+t);o.stop(audio.currentTime+t+.2)})}catch{}}
+function countdown(n){menu(false);n=Math.max(1,Math.min(3600,Math.round(n)));$('tmin').value=Math.floor(n/60);$('tsec').value=n%60;S.sec=n;save();try{audio||=new AudioContext();audio.resume()}catch{}showClock(Date.now()+n*1000,true);push()}
+$('tgo').onclick=()=>{if(clock){stopClock();push();return}const n=(+$('tmin').value||0)*60+(+$('tsec').value||0);if(n>0)countdown(n);else talk('先填要倒數幾分幾秒。')};
+$('timer').onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&!clock)$('tgo').click()};
 const press=(id,no)=>{const b=$(id);if(b.hidden||b.disabled){talk(no);return false}b.click();return true};
 const tabs=[/座位|點名/,/描點|讀點/,/平移/,/象限/,/尋寶|寶藏/,/判斷/,/問問大家|自由/];
 function command(raw){
@@ -409,8 +422,8 @@ function command(raw){
   if(/[唸念讀]|再說一次|題目/.test(t)&&!/讀點/.test(t)){talk('聽好囉。',$('ask').innerText);return}
   if(/抽/.test(t)){$('draw').click();talk($('num').textContent+' 號');return}
   if(m=d.match(/(\d)組?(加|扣|減)(\d+)?/)){const k=m[1]-1,n=Math.min(20,+(m[3]||1));if(!(k in S.score)){talk('沒有這一組。');return}S.score[k]=Math.max(0,S.score[k]+(m[2]==='加'?n:-n));teams();talk(`第 ${k+1} 組${m[2]==='加'?'加':'扣'} ${n} 分`);return}
-  if(m=d.match(/倒數(\d+)(分)?/)){countdown(Math.min(1800,m[1]*(m[2]?60:1)));return}
-  if(/停/.test(t)&&clock){clearInterval(clock);clock=0;talk('停。');return}
+  if(m=d.match(/倒數(?:(\d+)分鐘?(半)?)?(?:(\d+)秒?)?/)){const n=(+m[1]||0)*60+(m[2]?30:0)+(+m[3]||0);if(n){countdown(n);talk('開始倒數。')}else $('tgo').click();return}
+  if(/停/.test(t)&&clock){stopClock();push();talk('停。');return}
   if(/qr|掃碼|加入|學生作答/i.test(t)){$('openLive').click();return}
   if(/安靜|不要說話|小聲/.test(t)){voiceOn=false;speechSynthesis?.cancel();vo();talk('好。');return}
   if(/說話|出聲/.test(t)){voiceOn=true;vo();talk('好，我會唸出來。');return}
@@ -447,8 +460,9 @@ const qid=()=>S.tab===6?'6-'+(S.fn||0):S.tab+'-'+S.i[S.tab];
 const asks=t=>t===1||t===2||t===3||t===5||t===6;
 const want=()=>{const t=S.tab;return t===1||t===2?target().join(','):t===3?String(target()):t===5?(says[S.i[5]].ok?'0':'1'):''};
 const lab=(t,v)=>{if((t===1||t===2)&&/^-?[\d.]+,-?[\d.]+$/.test(v))return pt(...v.split(','));if(t===3&&/^[0-6]$/.test(v))return zoneName(+v);if(t===5)return v==='0'?'同意':v==='1'?'不同意':v;return v};
+const full=(q,text)=>{const t=+q[0],i=+q.slice(2);if(t===6)return text||'';if(!asks(t)||!(i<lens[t]))return'';const k=S.tab,j=S.i[t];S.tab=t;S.i[t]=i;const s=askOf(t,i).replace(/<br>/g,' ').replace(/<[^>]+>/g,'');S.tab=k;S.i[t]=j;return names[t]+' '+(i+1)+'：'+s};
 let sent='',busy=false;
-async function push(){if(!L.on||busy)return;const o={s:L.s,q:asks(S.tab)&&(S.tab!==6||S.free)?qid():S.tab+'-x',ans:want(),text:S.tab===6?S.free||'':'',rev:shown},j=JSON.stringify(o);
+async function push(){if(!L.on||busy)return;const o={s:L.s,q:asks(S.tab)&&(S.tab!==6||S.free)?qid():S.tab+'-x',ans:want(),text:S.tab===6?S.free||'':'',rev:shown,title:full(qid(),S.free)},j=JSON.stringify([o,end]);o.left=end?Math.max(0,end-Date.now()):0;
   if(j===sent)return;busy=true;const r=await call({a:'set',key:L.key,...o},3);busy=false;L.bad=!!r.err;if(r.ok){sent=j;push()}live()}
 async function poll(){if(L.on&&!document.hidden){push();if(asks(S.tab)&&!busy){const q=qid(),r=await call({a:'board',key:L.key});L.bad=!!r.err;if(!r.err&&r.q===q&&q===qid()){const ch=JSON.stringify(r.v)!==JSON.stringify(L.v)||L.q!==q;L.n=r.n;L.v=r.v;L.q=q;if(ch)crowd();else live()}else live()}}
   setTimeout(poll,3000)}
@@ -495,7 +509,8 @@ async function submit(){const t=S.tab;if(shown)return;let v;
 async function follow(){if(!document.hidden||!cur){const r=await call({a:'state',c:ROOM});
   if(r.err)$('say').textContent='連線不穩，正在重試…';
   else{if($('say').textContent.startsWith('連線不穩'))$('say').innerHTML=msg||(mine?`<b class="cx">已送出：${esc(lab(S.tab,mine))}</b>`:'');const id=r.q+'|'+r.s+'|'+r.text,m=/^([0-6])-(\d+)$/.exec(r.q),t=m?+m[1]:-1,i=m?+m[2]:0,ok=r.s&&m&&asks(t)&&(t===6||i<lens[t]);
-    if(cur!==r.q||L.s!==r.s||S.free!==r.text){cur=r.q;L.s=r.s;mine='';draft='';ans=null;shown=false;msg='';S.tab=ok?t:0;if(ok)S.i[t]=i;S.free=r.text;L.wait=!ok;L.off=!r.s;panel();draw()}
+    const newQ=cur!==r.q;if(cur!==r.q||L.s!==r.s||S.free!==r.text){cur=r.q;L.s=r.s;mine='';draft='';ans=null;shown=false;msg='';S.tab=ok?t:0;if(ok)S.i[t]=i;S.free=r.text;L.wait=!ok;L.off=!r.s;panel();draw()}
+    if(r.left>0){const u=Date.now()+r.left;if(Math.abs(u-end)>1500)showClock(u)}else if(clock&&end-Date.now()>1500)stopClock();else if(!clock&&!$('clock').hidden&&newQ)stopClock();
     if(ok&&r.rev!==shown){shown=r.rev;if(shown){const good=mine&&mine===want();if(t!==6)msg=(mine?good?'<b class="cx">答對了。</b>':`<b class="cr">你的答案是 ${esc(lab(t,mine))}。</b><br>`:'')+(t===5?says[i].w:explain());if(mine&&t!==6)leo(good?'cheer':'oops')}else msg='';panel();draw()}}}
   setTimeout(follow,3500+Math.random()*1500)}
 function student(){document.body.classList.add('stu');$('check').textContent='送出';S.i=[0,0,0,0,0,0,0];
@@ -510,11 +525,10 @@ function teacher(){document.body.classList.add('tea');const el=$('tea');el.hidde
   if(!ready){el.innerHTML='<h2>還沒接上試算表</h2>';return}
   let key=(kept('leoLive')||{}).key||kept('leoKey')||'',size=28,last=null;
   const form=m=>{el.innerHTML=`<h2>老師看全部</h2><p>這一頁有座號，不要投影出來。</p><form id="tk" class="row"><label for="tp">老師密碼</label><input id="tp" type="password" autocomplete="current-password"><button class="main">看作答</button></form><p class="cr">${m||''}</p>`;$('tk').onsubmit=e=>{e.preventDefault();key=$('tp').value.trim();loop()}};
-  const title=(q,text)=>{const t=+q[0],i=+q.slice(2);if(t===6)return text;if(!asks(t)||!(i<lens[t]))return'';const k=S.tab,j=S.i[t];S.tab=t;S.i[t]=i;const s=askOf(t,i).replace(/<br>/g,' ').replace(/<[^>]+>/g,'');S.tab=k;S.i[t]=j;return names[t]+' '+(i+1)+'：'+s};
   const cls=r=>r.ok==='對'?'yes':r.ok==='錯'?'no':'';
   function show(r){last=r;const now=r.rows.filter(x=>x.q===r.q).sort((a,b)=>a.no-b.no),nos=new Set(now.map(x=>x.no)),miss=[];for(let k=1;k<=size;k++)if(!nos.has(k))miss.push(k);
     const live=r.s&&asks(+r.q[0])&&/^\d-\d+$/.test(r.q),qs=[...new Map(r.rows.map(x=>[x.q,x.text]))],all=[...new Set(r.rows.map(x=>x.no))].sort((a,b)=>a-b),dup=n=>new Set(r.rows.filter(x=>x.no===n).map(x=>x.id)).size>1,got=now.filter(x=>x.ok==='對').length;
-    $('tnow').innerHTML=!r.s?'<h2>現在沒有開放作答</h2>':`<p>${esc(r.s)}</p><h2>${live?esc(title(r.q,r.text)):'這個活動不用手機作答'}</h2>`+(live?`<p>${nos.size} 人已作答${+r.q[0]!==6?`，${got} 人答對`:''}。${miss.length?'還沒作答：'+miss.join('、'):'全班都作答了。'}</p><div id="tiles">${now.map(x=>`<div><b>${x.no}</b><span class="${cls(x)}">${esc(lab(+x.q[0],x.v))}</span>${dup(x.no)?'<small>這個座號有兩支手機</small>':''}</div>`).join('')}</div>`:'');
+    $('tnow').innerHTML=!r.s?'<h2>現在沒有開放作答</h2>':`<p>${esc(r.s)}</p><h2>${live?esc(full(r.q,r.text)):'這個活動不用手機作答'}</h2>`+(live?`<p>${nos.size} 人已作答${+r.q[0]!==6?`，${got} 人答對`:''}。${miss.length?'還沒作答：'+miss.join('、'):'全班都作答了。'}</p><div id="tiles">${now.map(x=>`<div><b>${x.no}</b><span class="${cls(x)}">${esc(lab(+x.q[0],x.v))}</span>${dup(x.no)?'<small>這個座號有兩支手機</small>':''}</div>`).join('')}</div>`:'');
     $('tall').innerHTML=all.length?`<h2>這堂課的全部作答</h2><div class="scroll"><table><thead><tr><th>座號</th>${qs.map(([q])=>`<th>${+q[0]===6?'問問大家 '+esc(q.slice(2)):esc(names[+q[0]]||'')+' '+(+q.slice(2)+1)}</th>`).join('')}</tr></thead><tbody>${all.map(n=>`<tr><th>${n}</th>${qs.map(([q])=>{const x=r.rows.filter(x=>x.no===n&&x.q===q);return`<td class="${x[0]?cls(x[x.length-1]):''}">${x.map(y=>esc(lab(+q[0],y.v))).join('／')}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`:''}
   async function loop(){const r=await call({a:'full',key},3);if(r.err==='key'){form(key?'密碼不對。':'');return}
     if(!$('tnow')){el.innerHTML='<div class="row"><strong>老師看全部</strong><span>不要投影這一頁</span><label for="tsize">全班人數</label><input id="tsize" inputmode="numeric" style="width:70px" value="28"><span id="tnet" class="cr"></span></div><div id="tnow"></div><div id="tall"></div>';$('tsize').oninput=e=>{size=Math.min(99,+e.target.value||0);if(last)show(last)}}
@@ -535,7 +549,7 @@ $('draw').onclick=()=>{const m=Math.floor(+$('max').value);if(!(m>0&&m<100)){$('
 $('full').onclick=()=>{const d=document;(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen?.())?.catch?.(()=>{})};
 
 const start=d=>{let o=d&&d.S;try{o=o||JSON.parse(localStorage.getItem('zuobiao1'))}catch{}
-  if(o&&o.i)S={...S,...o};while(S.i.length<7)S.i.push(0);const k=kept('leoLive');if(ready&&k&&k.key)Object.assign(L,{on:true,c:k.c||1,s:k.s,key:k.key});if(!S.hunt)S.hunt=newHunt();if(d&&d.max)$('max').value=d.max;teams();fresh()};
+  if(o&&o.i)S={...S,...o};while(S.i.length<7)S.i.push(0);const k=kept('leoLive');if(S.sec){$('tmin').value=Math.floor(S.sec/60);$('tsec').value=S.sec%60}if(ready&&k&&k.key)Object.assign(L,{on:true,c:k.c||1,s:k.s,key:k.key});if(!S.hunt)S.hunt=newHunt();if(d&&d.max)$('max').value=d.max;teams();fresh()};
 if(STU)student();else if(TEA)teacher();else{start({});poll()}
 }
 </script>
