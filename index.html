@@ -117,7 +117,7 @@ dialog h2{font-size:32px;line-height:1.2;margin-bottom:10px}dialog form{display:
 #leo[data-s=oops] .head{transform:translateY(8px) rotate(-6deg)}#leo[data-s=oops] .eL{transform:rotate(-30deg)}#leo[data-s=oops] .eR{transform:rotate(16deg)}
 #leo[data-s=cheer] .lid{display:none}#leo[data-s=cheer] .joy{display:block}#leo[data-s=cheer] .tail{animation-duration:.2s}#leo[data-s=cheer] .bob{animation:hop .25s ease-out infinite alternate}@keyframes hop{to{transform:translateY(-14px)}}
 #bub{position:absolute;right:calc(100% + 6px);bottom:6px;width:min(400px,calc(100vw - 180px));background:#fbeb9c;color:#26313a;padding:12px 14px;box-shadow:1px 4px 7px #0b1f1766}
-body.stu #mic{display:none}#mic.off{background:#4a5a53!important}
+body.stu #mic,body.stu #mute{display:none}#mute{border:0;min-height:30px;line-height:30px;position:absolute;left:50%;translate:-50% 0;bottom:24px;background:#26313a;color:#fff;padding:0 10px;font-size:15px;white-space:nowrap;border-radius:3px;z-index:1}#mute[hidden]{display:none}#mic.off{background:#4a5a53!important}
 .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.72em;line-height:1.05;margin:0 .12em}.fr i{font-style:normal;padding:0 .15em}.fr i+i{border-top:2px solid currentColor}
 #pet.flip #bub{right:auto;left:calc(100% + 6px)}#pet.top #bub{bottom:auto;top:6px}
 #bub:has(#menu[hidden]){pointer-events:none}
@@ -143,7 +143,7 @@ body.stu #pet{width:96px;right:8px;bottom:6px;pointer-events:none}body.stu texta
 <section id="tea" hidden></section>
 <dialog id="dlg" aria-label="學生作答"><div id="dlgIn"></div><div class="row"><button id="dlgX">關閉</button><button id="dlgEnd">結束作答</button></div></dialog>
 <div id="pet"><div id="bub" hidden><div id="words" role="status"></div><div id="menu" hidden><button id="keep" aria-pressed="false">麥克風</button><button id="vo" aria-pressed="true">出聲</button><button>唸題目</button><button>看答案</button><button>下一題</button><button>抽號碼</button><button>倒數 30 秒</button><button>大家的答案</button><button>口令表</button><input id="tell" autocomplete="off" aria-label="打字跟利歐說" placeholder="也可以打字：第二組加一分"></div></div>
-<button id="mic" hidden></button><button id="leo" data-s="idle" aria-label="小狗利歐，點牠下口令，按住可以拖動"><svg viewBox="0 0 240 250" aria-hidden="true" fill="none" stroke="#17384a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><g class="bob"><g class="tail"><path fill="#74b7d2" d="M158 201Q157 206 163 205Q168 204 174 203Q180 201 184 199Q188 196 192 192Q195 187 197 183Q198 178 199 173Q199 167 198 162Q198 158 193 154Q189 150 184 152Q179 154 179 159Q178 164 176 168Q175 173 170 176Q165 180 161 182Q157 184 158 190Q158 196 158 201Z"/></g>
+<button id="mic" hidden></button><button id="mute" hidden></button><button id="leo" data-s="idle" aria-label="小狗利歐，點牠下口令，按住可以拖動"><svg viewBox="0 0 240 250" aria-hidden="true" fill="none" stroke="#17384a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><g class="bob"><g class="tail"><path fill="#74b7d2" d="M158 201Q157 206 163 205Q168 204 174 203Q180 201 184 199Q188 196 192 192Q195 187 197 183Q198 178 199 173Q199 167 198 162Q198 158 193 154Q189 150 184 152Q179 154 179 159Q178 164 176 168Q175 173 170 176Q165 180 161 182Q157 184 158 190Q158 196 158 201Z"/></g>
 <path fill="#b4e6f1" d="M84 223Q79 222 79 217Q79 211 78 206Q77 201 78 195Q80 189 81 183Q82 178 83 173Q85 169 88 164Q92 159 95 156Q98 153 104 150Q109 148 115 147Q120 146 125 146Q130 146 135 147Q141 149 146 153Q150 156 153 161Q156 165 157 170Q159 175 161 180Q164 185 164 191Q165 196 165 201Q165 207 165 213Q164 219 160 221Q156 224 150 224Q145 225 139 225Q133 226 129 226Q124 226 118 227Q112 227 107 226Q101 226 96 225Q90 224 84 223Z"/>
 <path fill="#74b7d2" stroke="none" d="M130 155Q129 150 135 152Q141 155 145 158Q148 162 152 166Q156 170 158 175Q159 180 161 186Q162 191 161 196Q160 201 155 200Q149 199 146 196Q142 192 140 187Q137 182 134 177Q131 173 131 167Q130 161 130 155Z"/>
 <path fill="#b4e6f1" d="M155 225Q151 224 150 218Q149 213 152 207Q155 202 160 202Q165 202 170 204Q176 207 178 212Q179 218 176 222Q174 226 167 226Q160 226 155 225Z"/>
@@ -396,10 +396,24 @@ const nowVoice=()=>{const a=zhVoices();return a.find(v=>v.name===S.vname)||a[0]}
 let hush=0;
 function talk(t,read=t){lastSay=read;clearTimeout(quiet);$('words').className='';$('words').innerHTML=pretty(esc(t));$('bub').hidden=false;
   if($('menu').hidden)quiet=setTimeout(()=>$('bub').hidden=true,6000);
-  if(!STU&&voiceOn&&window.speechSynthesis){speechSynthesis.cancel();const v=nowVoice(),parts=spoken(read).match(/[^。！？!?]+[。！？!?]*/g)||[];const id=++hush;talking=true;
-    const done=()=>setTimeout(()=>{if(hush===id){talking=false;if(ear)leo('listen')}},400);clearTimeout(talk.guard);talk.guard=setTimeout(done,3000+read.length*450);
-    /* 一句一句說，句子之間會自然停頓；問句語調高一點 */
-    parts.forEach((p,k)=>{const u=new SpeechSynthesisUtterance(p);u.lang='zh-TW';if(v){u.voice=v;u.lang=v.lang}u.rate=(S.rate||1)*(.96+Math.random()*.06);u.pitch=/[？?]/.test(p)?1.12:/[！!]/.test(p)?1.1:1.04;u.volume=S.vol??1;u.onstart=()=>{if(hush===id){clearTimeout(mood);$('leo').dataset.s='talk'}};if(k===parts.length-1)u.onend=u.onerror=done;speechSynthesis.speak(u)})}}
+  if(!STU&&voiceOn&&window.speechSynthesis){sayIt(read)}}
+/* 出聲：點過畫面才准出聲；線上聲音沒反應就改用電腦內建的聲音 */
+let waiting='',held=[];
+function badge(){const b=$('mute');b.hidden=STU||voiceOn&&!waiting;b.textContent=waiting?'點一下開聲音':'靜音中'}
+function sayIt(read,plan=0){const id=++hush,all=zhVoices(),v=plan?all.find(v=>v.localService)||all[0]:nowVoice(),parts=spoken(read).match(/[^。！？!?]+[。！？!?]*/g)||[];if(!parts.length)return;
+  if(navigator.userActivation&&!navigator.userActivation.hasBeenActive){waiting=read;badge();return}
+  talking=true;let begun=false,over=false;clearTimeout(talk.guard);clearTimeout(talk.wait);
+  const done=()=>setTimeout(()=>{if(hush===id){talking=false;clearTimeout(talk.guard);if(ear)leo('listen')}},400);
+  const again=()=>{if(hush!==id||over)return;over=true;if(plan<1)sayIt(read,1);else{talking=false;if(ear)leo('listen')}};
+  talk.guard=setTimeout(done,4000+read.length*450);
+  /* 一句一句說，句子之間會自然停頓；問句語調高一點 */
+  held=parts.map((p,k)=>{const u=new SpeechSynthesisUtterance(p);u.lang='zh-TW';if(v){u.voice=v;u.lang=v.lang}u.rate=(S.rate||1)*(.96+Math.random()*.06);u.pitch=/[？?]/.test(p)?1.12:/[！!]/.test(p)?1.1:1.04;u.volume=S.vol??1;
+    u.onstart=()=>{if(hush!==id)return;begun=true;clearTimeout(mood);$('leo').dataset.s='talk'};if(k===parts.length-1)u.onend=done;
+    u.onerror=e=>{if(hush!==id||/cancel|interrupt/.test(e.error||''))return;if(e.error==='not-allowed'){waiting=read;talking=false;badge()}else if(!begun)again();else if(k===parts.length-1)done()};return u});
+  const go=()=>{if(hush!==id)return;held.forEach(u=>speechSynthesis.speak(u));speechSynthesis.resume?.();talk.wait=setTimeout(()=>{if(!begun)again()},plan?6000:3500)};
+  /* 剛取消就馬上說，瀏覽器有時會整句吃掉，所以隔一下再說 */
+  const busy=speechSynthesis.speaking||speechSynthesis.pending||plan;if(busy){speechSynthesis.cancel();setTimeout(go,120)}else go()}
+addEventListener('pointerup',()=>{if(waiting){const w=waiting;waiting='';badge();if(voiceOn)setTimeout(()=>{if(!talking)sayIt(w)},60)}});
 function menu(open){$('menu').hidden=!open;if(!open)$('bub').hidden=true}
 
 /* 語音輸入 */
@@ -579,7 +593,8 @@ function command(raw){
   if(/你好|哈囉|早安/.test(t)){leo('cheer');talk('大家好，我是利歐。');return}
   leo('oops');talk(`我聽到「${raw}」，這個我還不會。`,pickOne(['不好意思，這個我還不會。','抱歉，我沒聽懂，可以再說一次嗎？']))}
 const say2=t=>talk(t);
-const vo=()=>$('vo').setAttribute('aria-pressed',voiceOn);
+const vo=()=>{$('vo').setAttribute('aria-pressed',voiceOn);if(!voiceOn){hush++;talking=false;waiting=''}badge()};
+$('mute').onclick=()=>{if(!voiceOn){voiceOn=true;vo();talk('好，我會出聲。')}};
 
 /* 拖動利歐；沒有拖動就是點牠 */
 {let g=null;const el=$('leo'),pet=$('pet');
@@ -695,7 +710,7 @@ $('full').onclick=()=>{const d=document;(d.fullscreenElement?d.exitFullscreen():
 
 const start=d=>{let o=d&&d.S;try{o=o||JSON.parse(localStorage.getItem('zuobiao1'))}catch{}
   if(o&&o.i)S={...S,...o};while(S.i.length<8)S.i.push(0);S.cnt=Math.max(S.cnt||0,S.fn||0,S.on||0);const k=kept('leoLive');if(S.sec){$('tmin').value=Math.floor(S.sec/60);$('tsec').value=S.sec%60}if(ready&&k&&k.key)Object.assign(L,{on:true,c:k.c||1,s:k.s,key:k.key});if(!S.hunt)S.hunt=newHunt();if(d&&d.max)$('max').value=d.max;teams();fresh()};
-if(STU)student();else if(TEA)teacher();else{start({});poll();if(S.mic&&SR)startMic();else mic()}
+if(STU)student();else if(TEA)teacher();else{start({});poll();if(S.mic&&SR)startMic();else mic();if(S.mic&&navigator.userActivation&&!navigator.userActivation.hasBeenActive){waiting='好，聲音開了。';badge()}}
 }
 </script>
 </body>
