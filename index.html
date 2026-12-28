@@ -142,7 +142,7 @@ body.stu #pet{width:96px;right:8px;bottom:6px;pointer-events:none}body.stu texta
 <form id="who" hidden><h2>直角坐標課堂</h2><label for="myno">你的座號</label><input id="myno" inputmode="numeric" autocomplete="off"><p>投影幕上不會出現你的座號，老師看得到。</p><button class="main">加入</button><p id="whoErr" class="cr"></p></form>
 <section id="tea" hidden></section>
 <dialog id="dlg" aria-label="學生作答"><div id="dlgIn"></div><div class="row"><button id="dlgX">關閉</button><button id="dlgEnd">結束作答</button></div></dialog>
-<div id="pet"><div id="bub" hidden><div id="words" role="status"></div><div id="menu" hidden><button id="keep" aria-pressed="false">麥克風</button><button id="vo" aria-pressed="true">出聲</button><button>唸題目</button><button>看答案</button><button>下一題</button><button>抽號碼</button><button>倒數 30 秒</button><button>大家的答案</button><button>口令表</button><input id="tell" autocomplete="off" aria-label="打字跟利歐說" placeholder="也可以打字：第二組加一分"></div></div>
+<div id="pet"><div id="bub" hidden><div id="words" role="status"></div><div id="menu" hidden><button id="keep" aria-pressed="false">麥克風</button><button id="vo" aria-pressed="true">出聲</button><button>唸題目</button><button>看答案</button><button>下一題</button><button>抽號碼</button><button>倒數 30 秒</button><button>大家的答案</button><button>口令表</button><button>聲音測試</button><input id="tell" autocomplete="off" aria-label="打字跟利歐說" placeholder="也可以打字：第二組加一分"></div></div>
 <button id="mic" hidden></button><button id="mute" hidden></button><button id="leo" data-s="idle" aria-label="小狗利歐，點牠下口令，按住可以拖動"><svg viewBox="0 0 240 250" aria-hidden="true" fill="none" stroke="#17384a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><g class="bob"><g class="tail"><path fill="#74b7d2" d="M158 201Q157 206 163 205Q168 204 174 203Q180 201 184 199Q188 196 192 192Q195 187 197 183Q198 178 199 173Q199 167 198 162Q198 158 193 154Q189 150 184 152Q179 154 179 159Q178 164 176 168Q175 173 170 176Q165 180 161 182Q157 184 158 190Q158 196 158 201Z"/></g>
 <path fill="#b4e6f1" d="M84 223Q79 222 79 217Q79 211 78 206Q77 201 78 195Q80 189 81 183Q82 178 83 173Q85 169 88 164Q92 159 95 156Q98 153 104 150Q109 148 115 147Q120 146 125 146Q130 146 135 147Q141 149 146 153Q150 156 153 161Q156 165 157 170Q159 175 161 180Q164 185 164 191Q165 196 165 201Q165 207 165 213Q164 219 160 221Q156 224 150 224Q145 225 139 225Q133 226 129 226Q124 226 118 227Q112 227 107 226Q101 226 96 225Q90 224 84 223Z"/>
 <path fill="#74b7d2" stroke="none" d="M130 155Q129 150 135 152Q141 155 145 158Q148 162 152 166Q156 170 158 175Q159 180 161 186Q162 191 161 196Q160 201 155 200Q149 199 146 196Q142 192 140 187Q137 182 134 177Q131 173 131 167Q130 161 130 155Z"/>
@@ -389,30 +389,48 @@ const spoken=s=>s.replace(/(\d+)\/(\d+)/g,'$2分之$1').replace(/(\d|\))\s*−/g
 let voiceOn=true,talking=false;
 let lastSay='';
 /* 聲音：真人感的線上語音排前面，台灣口音優先 */
-const zhVoices=()=>{const k=v=>(/TW/i.test(v.lang)?4:/CN/i.test(v.lang)?1:0)+(/natural|online|neural/i.test(v.name)?3:/google/i.test(v.name)?2:0);
-  const a=(window.speechSynthesis?.getVoices()||[]).filter(v=>/^zh/i.test(v.lang)&&!/HK|yue/i.test(v.lang)).sort((a,b)=>k(b)-k(a)),good=a.filter(v=>k(v)>=6);return good.length>1?good:a};
+const allZh=()=>{const k=v=>(/TW/i.test(v.lang)?4:/CN/i.test(v.lang)?1:0)+(/natural|online|neural/i.test(v.name)?3:/google/i.test(v.name)?2:0);return(window.speechSynthesis?.getVoices()||[]).filter(v=>/^zh/i.test(v.lang)&&!/HK|yue/i.test(v.lang)).sort((a,b)=>k(b)-k(a))};
+const zhVoices=()=>{const a=allZh(),good=a.filter(v=>/TW/i.test(v.lang)&&/natural|online|neural|google/i.test(v.name));return good.length>1?good:a};
 window.speechSynthesis?.getVoices();
-const nowVoice=()=>{const a=zhVoices();return a.find(v=>v.name===S.vname)||a[0]};
+const nowVoice=()=>allZh().find(v=>v.name===S.vname)||zhVoices()[0];
+const inside=()=>allZh().find(v=>v.localService&&!/online/i.test(v.name));
 let hush=0;
 function talk(t,read=t){lastSay=read;clearTimeout(quiet);$('words').className='';$('words').innerHTML=pretty(esc(t));$('bub').hidden=false;
   if($('menu').hidden)quiet=setTimeout(()=>$('bub').hidden=true,6000);
   if(!STU&&voiceOn&&window.speechSynthesis){sayIt(read)}}
 /* 出聲：點過畫面才准出聲；線上聲音沒反應就改用電腦內建的聲音 */
-let waiting='',held=[];
-function badge(){const b=$('mute');b.hidden=STU||voiceOn&&!waiting;b.textContent=waiting?'點一下開聲音':'靜音中'}
-function sayIt(read,plan=0){const id=++hush,all=zhVoices(),v=plan?all.find(v=>v.localService)||all[0]:nowVoice(),parts=spoken(read).match(/[^。！？!?]+[。！？!?]*/g)||[];if(!parts.length)return;
+let waiting='',held=[],best=0,dumb=false;
+/* 依序試：選好的聲音、電腦內建的中文聲音、瀏覽器預設。哪個成功就記住，下次直接用 */
+const PLANS=[nowVoice,inside,()=>null];
+function badge(){const b=$('mute');b.hidden=STU||voiceOn&&!waiting&&!dumb;b.textContent=!voiceOn?'靜音中':waiting?'點一下開聲音':'聲音測試'}
+function sayIt(read,plan=best){const parts=spoken(read).match(/[^。！？!?]+[。！？!?]*/g)||[];if(!parts.length)return;const id=++hush;
   if(navigator.userActivation&&!navigator.userActivation.hasBeenActive){waiting=read;badge();return}
+  while(plan===1&&!inside())plan++;
+  const v=PLANS[plan](),simple=plan>0;
   talking=true;let begun=false,over=false;clearTimeout(talk.guard);clearTimeout(talk.wait);
-  const done=()=>setTimeout(()=>{if(hush===id){talking=false;clearTimeout(talk.guard);if(ear)leo('listen')}},400);
-  const again=()=>{if(hush!==id||over)return;over=true;if(plan<1)sayIt(read,1);else{talking=false;if(ear)leo('listen')}};
+  const rest=()=>{talking=false;clearTimeout(talk.guard);clearTimeout(talk.wait);if(ear)leo('listen');else if($('leo').dataset.s==='talk')leo('idle')};
+  const done=()=>setTimeout(()=>{if(hush===id)rest()},400);
+  const again=()=>{if(hush!==id||over)return;over=true;if(plan<PLANS.length-1)sayIt(read,plan+1);else{speechSynthesis.cancel();best=0;dumb=true;badge();rest()}};
   talk.guard=setTimeout(done,4000+read.length*450);
-  /* 一句一句說，句子之間會自然停頓；問句語調高一點 */
-  held=parts.map((p,k)=>{const u=new SpeechSynthesisUtterance(p);u.lang='zh-TW';if(v){u.voice=v;u.lang=v.lang}u.rate=(S.rate||1)*(.96+Math.random()*.06);u.pitch=/[？?]/.test(p)?1.12:/[！!]/.test(p)?1.1:1.04;u.volume=S.vol??1;
-    u.onstart=()=>{if(hush!==id)return;begun=true;clearTimeout(mood);$('leo').dataset.s='talk'};if(k===parts.length-1)u.onend=done;
-    u.onerror=e=>{if(hush!==id||/cancel|interrupt/.test(e.error||''))return;if(e.error==='not-allowed'){waiting=read;talking=false;badge()}else if(!begun)again();else if(k===parts.length-1)done()};return u});
-  const go=()=>{if(hush!==id)return;held.forEach(u=>speechSynthesis.speak(u));speechSynthesis.resume?.();talk.wait=setTimeout(()=>{if(!begun)again()},plan?6000:3500)};
+  /* 一句一句說，句子之間會自然停頓；問句語調高一點。備用聲音不調語調，免得又失敗 */
+  held=parts.map((p,k)=>{const u=new SpeechSynthesisUtterance(p);u.lang='zh-TW';if(v){u.voice=v;u.lang=v.lang}u.volume=S.vol??1;u.rate=S.rate||1;if(!simple)u.pitch=/[？?]/.test(p)?1.12:/[！!]/.test(p)?1.1:1.04;
+    u.onstart=()=>{if(hush!==id)return;begun=true;best=plan;if(dumb){dumb=false;badge()}clearTimeout(mood);$('leo').dataset.s='talk'};if(k===parts.length-1)u.onend=()=>begun?done():again();
+    u.onerror=e=>{if(hush!==id||/cancel|interrupt/.test(e.error||''))return;if(e.error==='not-allowed'){waiting=read;rest();badge()}else if(!begun)again();else if(k===parts.length-1)done()};return u});
+  const go=()=>{if(hush!==id)return;held.forEach(u=>speechSynthesis.speak(u));speechSynthesis.resume?.();talk.wait=setTimeout(()=>{if(!begun)again()},3000)};
   /* 剛取消就馬上說，瀏覽器有時會整句吃掉，所以隔一下再說 */
-  const busy=speechSynthesis.speaking||speechSynthesis.pending||plan;if(busy){speechSynthesis.cancel();setTimeout(go,120)}else go()}
+  if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,150)}else go()}
+
+/* 聲音測試：分開檢查電腦喇叭和每一種中文聲音 */
+function soundTest(){hush++;talking=true;window.speechSynthesis?.cancel();const vs=allZh();
+  $('dlgIn').innerHTML='<h2>聲音測試</h2><p><b>先按「嗶一聲」。</b>聽不到的話，是電腦沒出聲：檢查音量、分頁是不是設成靜音，或聲音送到投影機、耳機了。</p><div class="row"><button class="main" id="tone">嗶一聲</button><span id="toneS"></span></div><p style="margin-top:16px"><b>再試每一種聲音。</b>'+(vs.length?'聽得到的，就按「用這個」。':'這個瀏覽器沒有中文聲音。')+'</p><div id="vlist">'+[...vs,null].map((v,k)=>`<div class="row" data-v="${k}"><button data-try>試聽</button><button data-use>用這個</button><span>${v?esc(v.name.replace(/^Microsoft /,'').replace(/ - Chinese.*$/,''))+(v.localService&&!/online/i.test(v.name)?'（內建）':'（要網路）'):'瀏覽器預設'}</span><b></b></div>`).join('')+'</div>';
+  $('dlgEnd').hidden=true;if(!$('dlg').open)$('dlg').showModal();
+  $('tone').onclick=()=>{beep([523,659,784],.2);$('toneS').textContent=audio&&audio.state==='closed'?'電腦不讓網頁出聲':'已經播出，聽得到嗎？'};
+  $('vlist').onclick=e=>{const b=e.target.closest('button');if(!b)return;const row=b.closest('[data-v]'),v=vs[row.dataset.v]||null,o=row.querySelector('b');
+    if('use'in b.dataset){S.vname=v?v.name:'';best=v?0:2;S.plan=best;S.vol=1;voiceOn=true;dumb=false;save();vo();$('dlg').close();talking=false;talk('好，以後用這個聲音。');return}
+    const id=++hush,u=new SpeechSynthesisUtterance('大家好，我是利歐。');u.lang='zh-TW';if(v){u.voice=v;u.lang=v.lang}held=[u];o.textContent='…';o.className='';let ok=false;
+    u.onstart=()=>{ok=true;o.textContent='正在說';o.className='cx'};u.onend=()=>{o.textContent=ok?'說完了，聽得到嗎？':'沒有反應'};u.onerror=e=>{if(!/cancel|interrupt/.test(e.error||'')){o.textContent='失敗（'+(e.error||'不明原因')+'）';o.className='cr'}else o.textContent=''};
+    speechSynthesis.cancel();setTimeout(()=>{if(hush!==id)return;speechSynthesis.speak(u);speechSynthesis.resume?.();setTimeout(()=>{if(hush===id&&!ok&&o.textContent==='…'){o.textContent='沒有反應';o.className='cr'}},5000)},150)}}
+$('dlg').addEventListener('close',()=>{if($('vlist')){hush++;talking=false;window.speechSynthesis?.cancel();$('dlgIn').textContent=''}});
 addEventListener('pointerup',()=>{if(waiting){const w=waiting;waiting='';badge();if(voiceOn)setTimeout(()=>{if(!talking)sayIt(w)},60)}});
 function menu(open){$('menu').hidden=!open;if(!open)$('bub').hidden=true}
 
@@ -518,7 +536,7 @@ function idea(t,d){
   if(/坐標|座標/.test(t))return'坐標是用兩個數說出點的位置。先說左右，再說上下。';
   return''}
 
-const HELP=[['上課',['下一題','上一題','第三題','下一個活動','重來','對答案','看答案','為什麼','唸題目','再說一次']],['隨口出題',['三逗號八，向右移三單位','再向下兩單位','二點五逗號負一，向左移一點五單位','二分之一逗號三，向上移四分之三單位','負三逗號五在第幾象限','出題，二逗號一，向上四單位']],['問觀念',['什麼是象限','第二象限的符號是什麼','向左移，哪個坐標會變','原點是什麼','到 x 軸的距離怎麼算']],['時間',['倒數一分半','再加三十秒','還剩多久','停','現在幾點']],['分組和抽籤',['第二組加一分','每組加一分','目前幾分','復原分數','抽號碼','抽三個人','抽一組']],['學生作答',['學生作答','收到幾份','顯示大家的答案','最多人選什麼','蓋起來','發問，今天學到什麼']],['秩序和鼓勵',['請大家安靜','拍拍手','加油','講個笑話','上課了','下課了']],['利歐的聲音',['說慢一點','說快一點','大聲一點','小聲一點','換聲音','安靜','出聲']]];
+const HELP=[['上課',['下一題','上一題','第三題','下一個活動','重來','對答案','看答案','為什麼','唸題目','再說一次']],['隨口出題',['三逗號八，向右移三單位','再向下兩單位','二點五逗號負一，向左移一點五單位','二分之一逗號三，向上移四分之三單位','負三逗號五在第幾象限','出題，二逗號一，向上四單位']],['問觀念',['什麼是象限','第二象限的符號是什麼','向左移，哪個坐標會變','原點是什麼','到 x 軸的距離怎麼算']],['時間',['倒數一分半','再加三十秒','還剩多久','停','現在幾點']],['分組和抽籤',['第二組加一分','每組加一分','目前幾分','復原分數','抽號碼','抽三個人','抽一組']],['學生作答',['學生作答','收到幾份','顯示大家的答案','最多人選什麼','蓋起來','發問，今天學到什麼']],['秩序和鼓勵',['請大家安靜','拍拍手','加油','講個笑話','上課了','下課了']],['利歐的聲音',['說慢一點','說快一點','大聲一點','小聲一點','換聲音','聲音測試','安靜','出聲']]];
 function helpList(){$('dlgIn').innerHTML='<h2>可以跟利歐說</h2><p>點一下也會執行。</p><div id="help">'+HELP.map(([h,a])=>`<div><h3>${h}</h3>${a.map(c=>`<button data-c="${c}">${c}</button>`).join('')}</div>`).join('')+'</div>';$('dlgEnd').hidden=true;if(!$('dlg').open)$('dlg').showModal()}
 $('dlgIn').onclick=e=>{const b=e.target.closest('[data-c]');if(b){$('dlg').close();command(b.dataset.c)}};
 
@@ -526,6 +544,7 @@ let oldScore=null;const keepScore=()=>oldScore=[...S.score];
 const pickOne=a=>a[Math.floor(Math.random()*a.length)];
 function more(raw,t,d){let m;const yes=(a,b)=>{talk(a,b);return true};
   if(/口令|你會什麼|會做什麼|可以說什麼|能做什麼/.test(t)){helpList();return true}
+  if(/(測試|檢查).*聲音|聲音.*(測試|檢查)|沒有?聲音|聽不到/.test(t)){soundTest();return true}
   if(/(大家|同學|各位|全班|請).*安靜|安靜.*(聽|看)/.test(t)){beep([660,660],.25);return yes('請安靜，眼睛看黑板。')}
   if(/拍手|掌聲|好棒|很棒|太棒|厲害|答對了|鼓勵/.test(t)){beep([523,659,784,1047],.13);const w=pickOne(['太棒了！','答得真好！','給他拍拍手！','厲害喔！']);talk(w);leo('cheer');return true}
   if(/加油/.test(t)){talk(pickOne(['加油，慢慢想。','不急，先看左右，再看上下。','加油，你可以的。']));leo('cheer');return true}
@@ -540,7 +559,7 @@ function more(raw,t,d){let m;const yes=(a,b)=>{talk(a,b);return true};
   if(/快一?點|太慢/.test(t)){S.rate=Math.min(1.5,(S.rate||1)+.15);save();return yes('好，我說快一點。')}
   if(/大聲/.test(t)){const full=(S.vol??1)>=1;S.vol=Math.min(1,(S.vol??1)+.25);voiceOn=true;vo();save();return yes(full?'已經最大聲了，請調電腦音量。':'好，大聲一點。')}
   if(/小聲/.test(t)){S.vol=Math.max(.25,(S.vol??1)-.25);save();return yes('好，小聲一點。')}
-  if(/換.*聲音|換個聲/.test(t)){const a=zhVoices();if(a.length<2)return yes('這台電腦只有一種中文聲音。');S.vname=a[(a.indexOf(nowVoice())+1)%a.length].name;save();return yes('換成這個聲音，你覺得好聽嗎？')}
+  if(/換.*聲音|換個聲/.test(t)){const a=zhVoices();if(a.length<2)return yes('這台電腦只有一種中文聲音。');best=0;S.plan=0;S.vname=a[(a.indexOf(nowVoice())+1)%a.length].name;save();return yes('換成這個聲音，你覺得好聽嗎？')}
   if(/(還剩|剩下|還有)(多久|多少時間|幾分|幾秒)/.test(t)){const k=Math.ceil((end-Date.now())/1000);return yes(clock&&k>0?`還有${k>=60?` ${Math.floor(k/60)} 分`:''}${k%60?` ${k%60} 秒`:'鐘'}。`:'現在沒有倒數。')}
   if(clock&&/(再|多|加|延長)/.test(t)&&!/組/.test(t)&&(m=d.match(/(?:(\d+)分鐘?)?(?:(\d+)秒)?$/))&&(m[1]||m[2])){const n=(+m[1]||0)*60+(+m[2]||0);showClock(Math.min(end+n*1000,Date.now()+36e5));push();return yes('時間加長了。')}
   if(!clock&&/^(再|多|延長).*(分鐘|秒)/.test(t))return yes('現在沒有倒數。');
@@ -594,7 +613,7 @@ function command(raw){
   leo('oops');talk(`我聽到「${raw}」，這個我還不會。`,pickOne(['不好意思，這個我還不會。','抱歉，我沒聽懂，可以再說一次嗎？']))}
 const say2=t=>talk(t);
 const vo=()=>{$('vo').setAttribute('aria-pressed',voiceOn);if(!voiceOn){hush++;talking=false;waiting=''}badge()};
-$('mute').onclick=()=>{if(!voiceOn){voiceOn=true;vo();talk('好，我會出聲。')}};
+$('mute').onclick=()=>{if(voiceOn&&dumb){soundTest();return}if(!voiceOn){voiceOn=true;vo();talk('好，我會出聲。')}};
 
 /* 拖動利歐；沒有拖動就是點牠 */
 {let g=null;const el=$('leo'),pet=$('pet');
@@ -710,7 +729,7 @@ $('full').onclick=()=>{const d=document;(d.fullscreenElement?d.exitFullscreen():
 
 const start=d=>{let o=d&&d.S;try{o=o||JSON.parse(localStorage.getItem('zuobiao1'))}catch{}
   if(o&&o.i)S={...S,...o};while(S.i.length<8)S.i.push(0);S.cnt=Math.max(S.cnt||0,S.fn||0,S.on||0);const k=kept('leoLive');if(S.sec){$('tmin').value=Math.floor(S.sec/60);$('tsec').value=S.sec%60}if(ready&&k&&k.key)Object.assign(L,{on:true,c:k.c||1,s:k.s,key:k.key});if(!S.hunt)S.hunt=newHunt();if(d&&d.max)$('max').value=d.max;teams();fresh()};
-if(STU)student();else if(TEA)teacher();else{start({});poll();if(S.mic&&SR)startMic();else mic();if(S.mic&&navigator.userActivation&&!navigator.userActivation.hasBeenActive){waiting='好，聲音開了。';badge()}}
+if(STU)student();else if(TEA)teacher();else{start({});best=S.plan||0;poll();if(S.mic&&SR)startMic();else mic();if(S.mic&&navigator.userActivation&&!navigator.userActivation.hasBeenActive){waiting='好，聲音開了。';badge()}}
 }
 </script>
 </body>
