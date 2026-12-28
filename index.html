@@ -155,7 +155,7 @@ body.stu #pet{width:96px;right:8px;bottom:6px;pointer-events:none}body.stu texta
 const API='https://script.google.com/macros/s/AKfycbwv_kgrQR3d_TIX3LkRcDiewo1fOBkLAwsbuHuj4X_Kl_KgZmsRKN3Lxz57y5VoXNlzpQ/exec';
 /* ▲ 只要改這一行 */
 {
-const STU=location.hash==='#s',TEA=location.hash==='#t';addEventListener('hashchange',()=>location.reload());
+const STU=/^#s\d*$/.test(location.hash),ROOM=+location.hash.slice(2)||1,TEA=location.hash==='#t';addEventListener('hashchange',()=>location.reload());
 const $=i=>document.getElementById(i),U=40,B=$('board');
 const f=n=>String(n).replace('-','−'),pt=(x,y)=>`(${f(x)}, ${f(y)})`;
 const cpt=(x,y)=>`(<span class="cx">${f(x)}</span>, <span class="cy">${f(y)}</span>)`;
@@ -442,7 +442,7 @@ $('tell').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){const v=e.tar
 const ready=/^https?:/.test(API);
 async function call(o,tries=1){for(let k=0;;k++){try{const r=await fetch(API,{method:'POST',body:JSON.stringify(o)});return await r.json()}catch(x){if(k>=tries-1)return{err:'net'};await new Promise(r=>setTimeout(r,600+Math.random()*1500))}}}
 const kept=(k,v)=>{try{if(v===undefined)return JSON.parse(sessionStorage.getItem(k));sessionStorage.setItem(k,JSON.stringify(v))}catch{return null}};
-const L={on:false,s:'',key:'',n:0,v:[],q:'',show:false,hid:new Set(),bad:false};
+const L={on:false,c:1,s:'',key:'',n:0,v:[],q:'',show:false,hid:new Set(),bad:false};
 const qid=()=>S.tab===6?'6-'+(S.fn||0):S.tab+'-'+S.i[S.tab];
 const asks=t=>t===1||t===2||t===3||t===5||t===6;
 const want=()=>{const t=S.tab;return t===1||t===2?target().join(','):t===3?String(target()):t===5?(says[S.i[5]].ok?'0':'1'):''};
@@ -465,20 +465,22 @@ $('crowd').onclick=e=>{const b=e.target.closest('[data-h]');if(b){L.hid.add(b.da
 $('showAll').onclick=()=>{L.show=!L.show;crowd()};$('qrAgain').onclick=()=>$('openLive').click();
 function ask6(t){t=t.trim().slice(0,200);if(!t)return;S.free=t;S.fn=(S.fn||0)+1;L.hid.clear();L.show=false;fresh();talk('請大家回答。',t)}
 
-const link=location.href.split('#')[0]+'#s';
+const link=()=>location.href.split(/[?#]/)[0]+'#s'+(L.c>1?L.c:'');
 function dlg(){const d=$('dlgIn');
   if(!ready)d.innerHTML='<h2>還沒接上試算表</h2><p>先照說明部署後台，再把網址貼到程式碼的 <b>const API</b> 那一行。</p>';
-  else if(!L.on)d.innerHTML='<h2>開始學生作答</h2><form id="begin"><label for="cls">班級（可以不填）</label><input id="cls" maxlength="20" autocomplete="off"><label for="pw">老師密碼（在試算表「設定」的 B1）</label><input id="pw" type="password" autocomplete="current-password"><button class="main">開始</button><p id="why" class="cr"></p></form>';
-  else{d.innerHTML=`<div id="join2"><div id="qr"></div><div><h2>掃碼加入</h2><p>或輸入網址</p><p id="url"></p><p>輸入座號就可以作答。投影幕上不會出現座號，老師那邊看得到。</p><p style="margin-top:10px">${esc(L.s)}</p></div></div>`;$('url').textContent=link.replace(/^https?:\/\//,'');qr()}
+  else if(!L.on)d.innerHTML='<h2>開始學生作答</h2><form id="begin"><label for="cls">班級（試算表有寫就不用填）</label><input id="cls" maxlength="20" autocomplete="off"><label for="pw">這一班的密碼（在試算表「設定」）</label><input id="pw" type="password" autocomplete="current-password"><button class="main">開始</button><p id="why" class="cr"></p></form>';
+  else{d.innerHTML=`<div id="join2"><div id="qr"></div><div><h2>掃碼加入</h2><p>或輸入網址</p><p id="url"></p><p>輸入座號就可以作答。</p><p style="margin-top:10px">${esc(L.s)}</p></div></div>`;$('url').textContent=link().replace(/^https?:\/\//,'');qr()}
   $('dlgEnd').hidden=!L.on;if(!$('dlg').open)$('dlg').showModal()}
-function qr(){const make=()=>{const q=qrcode(0,'M');q.addData(link);q.make();if($('qr'))$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})};
+function qr(){const make=()=>{const q=qrcode(0,'M');q.addData(link());q.make();if($('qr'))$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})};
   if(window.qrcode)return make();const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';s.onload=make;s.onerror=()=>{if($('qr'))$('qr').textContent='QR code 載入失敗，請用右邊的網址。'};document.head.append(s)}
 $('openLive').onclick=dlg;$('dlgX').onclick=()=>$('dlg').close();
 $('dlgEnd').onclick=async()=>{const r=await call({a:'set',key:L.key,s:'',q:'',rev:true},3);if(r.err){$('dlgIn').insertAdjacentHTML('beforeend','<p class="cr">沒有連上，請再按一次。</p>');return}L.on=false;L.show=false;kept('leoLive',null);$('dlg').close();fresh();talk('作答結束了。')};
-$('dlg').addEventListener('submit',async e=>{e.preventDefault();const key=$('pw').value.trim(),cls=$('cls').value.trim(),z=new Date(),p=n=>String(n).padStart(2,'0'),s=`${z.getFullYear()}-${p(z.getMonth()+1)}-${p(z.getDate())} ${p(z.getHours())}:${p(z.getMinutes())}${cls?' '+cls:''}`;
-  $('why').textContent='連線中…';const r=await call({a:'set',key,s,q:'x',rev:false},3);
+$('dlg').addEventListener('submit',async e=>{e.preventDefault();const key=$('pw').value.trim(),typedCls=$('cls').value.trim();$('why').textContent='連線中…';const w=await call({a:'who',key},3);
+  if(w.err==='key'||w.err==='net'){$('why').textContent=w.err==='key'?'密碼不對。':'連不上後台，檢查部署的存取權是不是「所有人」。';return}
+  const cls=w.cls||typedCls,z=new Date(),p=n=>String(n).padStart(2,'0'),s=`${z.getFullYear()}-${p(z.getMonth()+1)}-${p(z.getDate())} ${p(z.getHours())}:${p(z.getMinutes())}${cls?' '+cls:''}`;
+  const r=await call({a:'set',key,s,q:'x',rev:false},3);
   if(!r.ok){$('why').textContent=r.err==='key'?'密碼不對。':'連不上後台，檢查部署的存取權是不是「所有人」。';return}
-  Object.assign(L,{on:true,s,key,n:0,v:[],q:'',show:false});sent='';kept('leoLive',{s,key});dlg();fresh()});
+  Object.assign(L,{on:true,c:w.c||1,s,key,n:0,v:[],q:'',show:false});sent='';kept('leoLive',{s,key,c:L.c});dlg();fresh()});
 
 /* 學生手機 */
 let mine='',draft='',myNo=0,cur=null;
@@ -487,10 +489,10 @@ async function submit(){const t=S.tab;if(shown)return;let v;
   if(t===1&&plots[S.i[1]].r){ans=typed();if(!ans){$('say').textContent='兩格都要填數字，例如 3、-2 或 -1.5。';return}}
   if(t===6)v=draft.trim();else v=ans==null?'':Array.isArray(ans)?ans.join(','):String(ans);
   if(!v){$('say').textContent=t===6?'先寫下你的想法。':t===3||t===5?'先選一個答案。':'先在黑板上點一個位置。';return}
-  const q=cur;$('check').disabled=true;$('say').textContent='送出中…';const r=await call({a:'ans',s:L.s,q,no:myNo,id:dev(),v},4);$('check').disabled=false;if(q!==cur)return;
+  const q=cur;$('check').disabled=true;$('say').textContent='送出中…';const r=await call({a:'ans',c:ROOM,s:L.s,q,no:myNo,id:dev(),v},4);$('check').disabled=false;if(q!==cur)return;
   if(r.ok){mine=v;leo('cheer');$('say').innerHTML=`<b class="cx">已送出：${esc(lab(t,v))}</b><br>公布答案前都可以改。`}
   else{leo('oops');$('say').textContent=r.err==='closed'?'這一題已經結束了。':'沒有送出，請再按一次。'}}
-async function follow(){if(!document.hidden||!cur){const r=await call({a:'state'});
+async function follow(){if(!document.hidden||!cur){const r=await call({a:'state',c:ROOM});
   if(r.err)$('say').textContent='連線不穩，正在重試…';
   else{if($('say').textContent.startsWith('連線不穩'))$('say').innerHTML=msg||(mine?`<b class="cx">已送出：${esc(lab(S.tab,mine))}</b>`:'');const id=r.q+'|'+r.s+'|'+r.text,m=/^([0-6])-(\d+)$/.exec(r.q),t=m?+m[1]:-1,i=m?+m[2]:0,ok=r.s&&m&&asks(t)&&(t===6||i<lens[t]);
     if(cur!==r.q||L.s!==r.s||S.free!==r.text){cur=r.q;L.s=r.s;mine='';draft='';ans=null;shown=false;msg='';S.tab=ok?t:0;if(ok)S.i[t]=i;S.free=r.text;L.wait=!ok;L.off=!r.s;panel();draw()}
@@ -533,7 +535,7 @@ $('draw').onclick=()=>{const m=Math.floor(+$('max').value);if(!(m>0&&m<100)){$('
 $('full').onclick=()=>{const d=document;(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen?.())?.catch?.(()=>{})};
 
 const start=d=>{let o=d&&d.S;try{o=o||JSON.parse(localStorage.getItem('zuobiao1'))}catch{}
-  if(o&&o.i)S={...S,...o};while(S.i.length<7)S.i.push(0);const k=kept('leoLive');if(ready&&k&&k.key)Object.assign(L,{on:true,s:k.s,key:k.key});if(!S.hunt)S.hunt=newHunt();if(d&&d.max)$('max').value=d.max;teams();fresh()};
+  if(o&&o.i)S={...S,...o};while(S.i.length<7)S.i.push(0);const k=kept('leoLive');if(ready&&k&&k.key)Object.assign(L,{on:true,c:k.c||1,s:k.s,key:k.key});if(!S.hunt)S.hunt=newHunt();if(d&&d.max)$('max').value=d.max;teams();fresh()};
 if(STU)student();else if(TEA)teacher();else{start({});poll()}
 }
 </script>
