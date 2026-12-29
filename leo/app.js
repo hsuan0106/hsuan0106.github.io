@@ -23,7 +23,7 @@ let mood=0;const act=s=>{$('leo').dataset.s=s;clearTimeout(mood);if(s!=='idle'&&
 function beam(){const b=$('beam').querySelector('path'),v=$('view').firstElementChild;if(!v||mode==='home'){b.removeAttribute('d');return}
   const R=$('room').getBoundingClientRect(),p=v.getBoundingClientRect(),l=$('lens').getBoundingClientRect(),x=l.left+l.width/2-R.left-14,y=l.top-R.top-14;
   b.setAttribute('d',`M${x} ${y}L${p.right-R.left-14} ${p.top-R.top-14}L${p.left-R.left-14} ${p.top-R.top-14}L${p.left-R.left-14} ${p.bottom-R.top-14}Z`)}
-addEventListener('resize',()=>{beam();fitDeck()});
+let sizeT=0;addEventListener('resize',()=>{beam();fitDeck();clearTimeout(sizeT);sizeT=setTimeout(()=>{const v=$('view').firstElementChild;if(mode==='ggb'&&v){if(ART){if(v.querySelector('svg'))plotDraw()}else if(G)G.setSize(v.clientWidth,v.clientHeight)}beam()},200)});
 function show(m,node,wide){if(mode==='ggb'&&m!=='ggb')ggbOff();mode=m;document.body.classList.toggle('wide',!!wide);$('view').replaceChildren(node);act('point');requestAnimationFrame(beam);setTimeout(beam,650)}
 const proj=(...k)=>el('section',{class:'proj'},...k);
 
