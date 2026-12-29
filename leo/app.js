@@ -138,9 +138,10 @@ const D='零一二三四五六七八九',digits=s=>s.replace(/兩/g,'二').repla
 const fix=s=>s.replace(/[座做作][標表](?!準)/g,'坐標').replace(/[吉機]([歐喔])[吉機]布拉|geo\s*gebra|g\s*g\s*b|[居雞積機記]{2}[逼比畢]|幾何布拉/ig,'GeoGebra').replace(/[簡減剪](報|暴|抱)/g,'簡報').replace(/(\d|[一二三四五六])\s*[之支隻枝杠槓]\s*(\d|[一二三四五六])/g,'$1之$2').replace(/([上下]一)[夜業葉]/g,'$1頁').replace(/(第[\d零一二兩三四五六七八九十]+)[夜業葉]/g,'$1頁').trim();
 /* 從一句話找單元：節次（一下二之一、2-1）或名稱、關鍵字 */
 function volOf(t){const m=t.match(/(?:國|年級?)?([一二三七八九123789])(?:年級?)?([上下])/);if(!m)return'';const g={一:1,二:2,三:3,七:1,八:2,九:3,1:1,2:2,3:3,7:1,8:2,9:3}[m[1]];return g+(m[2]==='上'?'a':'b')}
-function findUnit(raw){const t=fix(raw).replace(/\s/g,''),v=volOf(t),m=digits(t.replace(/.*?[上下](?=[\d一二三四五六])/,'')).match(/(?:^|[^\d-])([1-6])(?:之|-|－|章第?|\.)([1-5])(?!\d)/);
+function findUnit(raw){/* 「一次方程」裡面藏著「次方」，先把方程式的名字整理好再找 */
+  const N={1:'一',2:'二',兩:'二',而:'二',依:'一',以:'一'},n=c=>N[c]||c,t=fix(raw).replace(/\s/g,'').replace(/([12一二兩而])的?[元圓員源園]的?([12一二兩依以])[次式](?!方[^程]|方$)/g,(m,a,b)=>n(a)+'元'+n(b)+'次').replace(/元([一二])次的方/g,'元$1次方').replace(/方[程成城]式?/g,'方程式').replace(/元([一二])次方?$/,'元$1次方程式').replace(/方程式的?應用(問題)?/g,'應用問題').replace(/(^|[^元])([一二])次方程式/g,(m,a,b)=>a+(b==='一'&&S.vol==='1b'?'二':'一')+'元'+b+'次方程式'),v=volOf(t),m=digits(t.replace(/.*?[上下](?=[\d一二三四五六])/,'')).match(/(?:^|[^\d-])([1-6])(?:之|-|－|章第?|\.)([1-5])(?!\d)/);
   if(m){const n=m[1]+'-'+m[2],a=UNITS.filter(u=>u.n===n);return a.find(u=>u.v===(v||S.vol))||(v?null:a[0])||null}
-  let best=null,len=1;for(const u of [...UNITS].sort((a,b)=>(b.v===(v||S.vol))-(a.v===(v||S.vol))))for(const k of [u.t,...u.k])if(k.length>len&&t.toLowerCase().includes(k.toLowerCase())){best=u;len=k.length}
+  let best=null,len=1;for(const u of [...UNITS].sort((a,b)=>(b.v===(v||S.vol))-(a.v===(v||S.vol))))for(const k of [u.t,...u.k])if(k.length>len&&(k==='次方'?/(^|[^元].|^.)次方(?!程)/.test(t):t.toLowerCase().includes(k.toLowerCase()))){best=u;len=k.length}
   return best}
 const findHist=t=>{let b='',len=1;for(const k in HIST)for(const w of [...HIST[k][0].split(' '),HIST[k][1]])if(w.length>len&&t.includes(w)){b=k;len=w.length}return b};
 
