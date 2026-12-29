@@ -538,9 +538,9 @@ const joined=c=>(part&&Date.now()-partAt<12000?part+'，':'')+c;
 const softOk=c=>{const t=plainT(c),q=parseQ(joined(c));return q&&!q.err||looksW(joined(c))||/^(看|公布)?答案$|^[上下]一[題步]$|^再說一次$|^為什麼$|^停$/.test(t)};
 /* 文字題很長，老師會停頓：等說完再處理 */
 let wT=0,wAsk=false;const wStop=()=>{clearTimeout(wT);wT=0};
-function wDone(){wStop();const c=part,ask=wAsk;part='';expect='';tries=0;wAsk=false;if(!c)return;PREV=null;const q=parseQ(c)||parseW(c);
+function wDone(){wStop();const c=part,ask=wAsk;part='';expect='';tries=0;wAsk=false;if(!c)return;const q=parseQ(c)||parseW(c);
   if(q&&!q.err&&q.k!=='e'&&q.k!=='c'){ownGo(q,!ask);mic();return}
-  if(aiOn()){askAI(c,{ask});mic();return}
+  if(aiOn()){clearTimeout(prevT);askAI(c,{ask});mic();return}
   if(ask){freeQ(c);mic();return}
   freeQ(c,true);talk('這題我寫上去了，可是我不會列式。你可以直接說兩個方程式，我來解。');waitFor(14000);mic()}
 /* 聽到一句話：方程式、文字題，或口令 */
@@ -825,14 +825,15 @@ async function askAI(raw,wq){const id=++aiId;clearTimeout(quiet);$('words').clas
   const cmds=HELP.flatMap(h=>h[1]).join('、');
   const r=ART?await viaSample((wq?'這是老師說的應用問題，請放進 board，並列出 eq 和 w：':'')+raw.slice(0,360),now,cmds):await Promise.race([call({a:'ask',key:aiKey(),q:(wq?'這是老師說的題目，放進 board，算出 ans：':'')+raw.slice(0,360),now,chat:chat.slice(-6),cmds}),new Promise(k=>setTimeout(()=>k({err:'ai'}),30000))]);
   if(id!==aiId||r.err==='stop')return;
-  if(r.err){if(/^(key|bad|nokey|auth|money|limit|perm|denied)$/.test(r.err)){aiOff=r.err;aiTag()}talk(AIERR[r.err]||AIERR.ai);mic();return}
+  if(r.err){if(/^(key|bad|nokey|auth|money|limit|perm|denied)$/.test(r.err)){aiOff=r.err;aiTag()}if(wq)freeQ(raw,true);talk((AIERR[r.err]||AIERR.ai)+(wq?'題目先寫上去了。':''));mic();return}
   chat.push({q:raw.slice(0,200),a:String(r.say||(r.do||[]).join('、')).slice(0,300)});
-  const say=String(r.say||'').replace(/[*#`_]/g,'').slice(0,400),got=hold=[];fromAI=true;
+  let okq=false;const say=String(r.say||'').replace(/[*#`_]/g,'').slice(0,400),got=hold=[];fromAI=true;
   try{for(const c of(Array.isArray(r.do)?r.do:[]).slice(0,4))command(fix(String(c).slice(0,80)));
     const b=String(r.board||'').trim().slice(0,160),eq2=(Array.isArray(r.eq)?r.eq:[]).map(e=>String(e).replace(/\s/g,'').replace(/−/g,'-').replace(/＋/g,'+').replace(/＝/g,'=').replace(/×/g,'*').toLowerCase()),w2=(Array.isArray(r.w)?r.w:[]).map(v=>String(v).replace(/[<>&"]/g,'').slice(0,10));
-    if(b&&eq2.length===2&&eq2.every(e=>okE(eqn(e)))&&solved(eq2).x){const q={k:'w',ty:'應用',ai:1,t:wq?raw.trim().slice(0,160):b,w:w2.length===4&&w2[0]&&w2[2]?w2:['x','','y',''],e:eq2},tell=wq&&!wq.ask;ownGo(q,tell);r.board='';if(tell)r.say=''}
-    else if(b){freeQ(b);if(S.own&&S.own.k==='t'&&r.ans){S.own.r=String(r.ans).slice(0,80)}}}finally{hold=null;fromAI=false}
+    if(b&&eq2.length===2&&eq2.every(e=>okE(eqn(e)))&&solved(eq2).x){const q={k:'w',ty:'應用',ai:1,t:wq?raw.trim().slice(0,160):b,w:w2.length===4&&w2[0]&&w2[2]?w2:['x','','y',''],e:eq2},tell=wq&&!wq.ask;ownGo(q,tell);okq=true;r.board='';if(tell)r.say=''}
+    else if(b){okq=true;freeQ(b);if(S.own&&S.own.k==='t'&&r.ans){S.own.r=String(r.ans).slice(0,80)}}}finally{hold=null;fromAI=false}
   const done=got.filter(g=>g[0]!=='請大家回答。'||S.own?.k==='w'),A=[say,...(say?[]:done.map(g=>g[0]))].filter(Boolean).join(''),B=[say,...(say?[]:done.map(g=>g[1]))].filter(Boolean).join('');
+  if(wq&&!okq){freeQ(raw,true);talk(wq.ask?'請大家回答。':'這題我寫上去了，可是我不會列式。你可以直接說兩個方程式，我來解。',wq.ask?'換大家想想看。'+raw:undefined);if(!wq.ask)waitFor(14000);mic();return}
   if(/[？?]\s*$/.test(say))waitFor(12000);
   talk(A||(r.board?'題目寫好了。':'好。'),B||(r.board?'題目寫好了，大家想想看。':'好。'));if(say){clearTimeout(quiet);quiet=setTimeout(()=>$('bub').hidden=true,Math.max(6000,say.length*330));$('words').insertAdjacentHTML('beforeend',`<small class="ai">Claude（AI）回答${esc((Array.isArray(r.src)?r.src:[]).slice(0,2).map(u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return''}}).filter(Boolean).map((h,k)=>(k?'、':'，資料來自 ')+h).join(''))}</small>`)}mic()}
 function aiDlg(){if(ART){$('dlgIn').innerHTML='<h2>Claude</h2><p>'+(aiOn()?'已經接上你的 Claude 帳號。第一次問問題時，畫面會請你按「允許」。說給利歐的話會送到 Claude，請不要說學生的名字或個資。':AIERR[aiOff]||'現在連不到 Claude。請用電腦的 Edge 或 Chrome 登入 claude.ai，再打開這一頁。')+'</p>';$('dlgEnd').hidden=true;if(!$('dlg').open)$('dlg').showModal();return}
