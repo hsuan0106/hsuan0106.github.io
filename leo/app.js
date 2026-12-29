@@ -64,20 +64,22 @@ setInterval(()=>{if(!STU&&!TEA){ears();if(!talking&&/listen|idle/.test($('leo').
 if(!STU&&!TEA)setInterval(()=>{if(document.hidden)return;$('leo').classList.add('wink');setTimeout(()=>$('leo').classList.remove('wink'),130)},5300);
 function hear(){if(rec||!SR)return;const r=new SR;r.lang='zh-TW';r.continuous=true;r.interimResults=true;r.maxAlternatives=4;let dead=false;earBad='';
   let done={},own={},wait=0;
-  r.onresult=e=>{let part='',last=-1;for(let k=e.resultIndex;k<e.results.length;k++){const q=e.results[k];own[k]??=talking||Date.now()-talkEnd<500;
+  r.onresult=e=>{if(rec!==r)return;let part='',last=-1;for(let k=e.resultIndex;k<e.results.length;k++){const q=e.results[k];own[k]??=talking||Date.now()-talkEnd<500;
       if(!q.isFinal){part+=q[0].transcript;last=k;continue}
       clearTimeout(wait);const a=[...Array(q.length).keys()].map(n=>q[n].transcript.trim()).filter(Boolean);if(!a.length||own[k]&&echo(a[0]))continue;
       if(done[k]!==undefined){const f=flat(a[0]);if(f.length<done[k].length+2||!a.some(known))continue}heard(a)}
     if(!part)return;if(talking){if(NAME.test(part)&&!NAME.test(lastSay)&&!echo(part))stopTalk();else return}
-    if(last>=0&&done[last]===undefined&&!(own[last]&&echo(part))){clearTimeout(wait);const f=flat(part);wait=setTimeout(()=>{if(heard([part.trim()],true))done[last]=f},/畫|[xyＸＹ]|加|減|平方|次方|等於|分|秒/i.test(f)?1100:600)}
+    if(last>=0&&done[last]===undefined&&!(own[last]&&echo(part))){clearTimeout(wait);const f=flat(part);wait=setTimeout(()=>{if(rec===r&&heard([part.trim()],true))done[last]=f},/畫|[xyＸＹ]|加|減|平方|次方|等於|分|秒/i.test(f)?1100:600)}
     if(Date.now()<awake||NAME.test(part)){$('bub').className='cap hear';put($('bub'),part+'…');$('bub').hidden=false;clearTimeout(capT);clearTimeout(hideT);hideT=setTimeout(()=>$('bub').hidden=true,4000);if(Date.now()<awake)awake=Math.max(awake,Date.now()+4000)}};
   r.onstart=()=>{done={};own={}};
   r.onerror=e=>{const m={'not-allowed':ART?'請按「允許」，再點我一下':'麥克風沒開，按網址列左邊允許','service-not-allowed':'這個瀏覽器不能聽，請用 Edge','audio-capture':'找不到麥克風','network':'聽你說話要有網路'}[e.error];if(m){earBad=m;if(e.error!=='network')dead=true}};
   r.onend=()=>{if(rec!==r)return;if(dead){rec=null;ears();return}const go=()=>{if(rec===r&&!document.hidden)try{r.start()}catch{setTimeout(go,300)}};setTimeout(go,60)};
   try{r.start();rec=r;store('mic',1)}catch{}ears()}
 document.addEventListener('visibilitychange',()=>{if(rec)try{document.hidden?rec.abort():rec.start()}catch{}});
+/* 關掉麥克風：真的停止收音，下次開網頁也不會自己打開。關了就聽不到，要點牠、按空白鍵或打字才會再開 */
+function micOff(){const r=rec;rec=null;store('mic',0);awake=0;after=0;asked=false;try{r?.abort()}catch{}say(r?'麥克風關了。要我聽，就點我一下，或按空白鍵。':'麥克風本來就關著。');ears()}
 /* 這些短口令不用先叫名字，整句剛好是這幾個字才算 */
-const bare=t=>/^(打開簡報|開簡報|[上下]一[頁張步題]|第[\d零一二兩三四五六七八九十]+[頁張]|最後一頁|開始互動|停止作答|結束互動|玩遊戲|再來一局|看?答案|公布答案|回黑板|統計|文字雲)$/.test(t);
+const bare=t=>/^(打開簡報|開簡報|[上下]一[頁張步題]|第[\d零一二兩三四五六七八九十]+[頁張]|最後一頁|開始互動|停止作答|結束互動|玩遊戲|再來一局|看?答案|公布答案|回黑板|統計|文字雲|(關閉|關掉|關上|關)麥克風)$/.test(t);
 const flat=s=>s.replace(/[，,。！!？?\s]/g,'');
 /* 牠自己剛說的話又被麥克風收進來：大部分的字都在剛剛那句裡，就不理 */
 let talkEnd=0;const echo=t=>{const f=flat(t),L=flat(lastSay);if(f.length<2)return true;let n=0;for(let i=0;i<f.length-1;i++)if(L.includes(f.slice(i,i+2)))n++;return n/(f.length-1)>=.5};
@@ -87,7 +89,7 @@ const loose=p=>p.replace(/^zh/,'z').replace(/^ch/,'c').replace(/^sh/,'s').replac
 const syl=t=>[...digits(flat(t)).replace(/\d+/g,m=>m.length>1?m:'零一二三四五六七八九'[m])].map(c=>TONE[c]?loose(TONE[c]):c.toLowerCase());
 const cost=(a,b)=>{if(a===b)return 0;if(!/^[a-z]{2,}$/.test(a)||!/^[a-z]{2,}$/.test(b))return 1;const v=x=>x.replace(/^[^aeiouv]+/,''),c=x=>x.slice(0,x.length-v(x).length);return v(a)===v(b)?.45:c(a)===c(b)&&v(a)[0]===v(b)[0]?.5:1};
 function gap(a,b){let P=b.map((_,i)=>i+1);P.unshift(0);for(let i=1;i<=a.length;i++){const N=[i];for(let j=1;j<=b.length;j++)N[j]=Math.min(P[j]+1,N[j-1]+1,P[j-1]+cost(a[i-1],b[j-1]));P=N}return P[b.length]}
-let SAYS=null;function guess(alts){SAYS||=[...new Set(['打開簡報','下一頁','上一頁','最後一頁','開始互動','停止作答','結束互動','玩遊戲','再來一局','換一個遊戲','終極密碼','坐標尋寶','玩搶答','看答案','公布答案','回黑板','下一步','下一課','上一課','教我指令','你示範','擦掉','數學史','說重點','找圖片','看圖表','最近的地震','現在的氣溫','再說一次','安靜','大聲一點','小聲一點','說慢一點','說快一點','抽號碼','停止倒數','老師後台','有哪些簡報','匯入檔案','出一題給大家','你會什麼','文字雲','畫三角形','畫拋物線','畫正方形','畫一個圓','畫x平方','畫x三次方','畫x四次方','關掉',...UNITS.flatMap(u=>[u.t,...u.k.filter(k=>k.length>2)]),...LESSONS.map(l=>'教我'+l.n.replace(/\s/g,'')),...Object.values(HIST).flatMap(h=>h[0].split(' ').filter(k=>k.length>2))])].map(t=>[t,syl(t)]);
+let SAYS=null;function guess(alts){SAYS||=[...new Set(['打開簡報','下一頁','上一頁','最後一頁','開始互動','停止作答','結束互動','玩遊戲','再來一局','換一個遊戲','關閉麥克風','終極密碼','坐標尋寶','玩搶答','看答案','公布答案','回黑板','下一步','下一課','上一課','教我指令','你示範','擦掉','數學史','說重點','找圖片','看圖表','最近的地震','現在的氣溫','再說一次','安靜','大聲一點','小聲一點','說慢一點','說快一點','抽號碼','停止倒數','老師後台','有哪些簡報','匯入檔案','出一題給大家','你會什麼','文字雲','畫三角形','畫拋物線','畫正方形','畫一個圓','畫x平方','畫x三次方','畫x四次方','關掉',...UNITS.flatMap(u=>[u.t,...u.k.filter(k=>k.length>2)]),...LESSONS.map(l=>'教我'+l.n.replace(/\s/g,'')),...Object.values(HIST).flatMap(h=>h[0].split(' ').filter(k=>k.length>2))])].map(t=>[t,syl(t)]);
   let best=null,low=1;for(const a of alts){const f=flat(a);for(const g of new Set([f,f.replace(OPEN,''),f.replace(/(好不好|可以嗎|好嗎|謝謝|一下|吧|喔|啊|了)$/,''),f.replace(OPEN,'').replace(/^(介紹|說明|什麼是|解釋)(一下)?/,'')])){const x=syl(g);if(x.length<2||x.length>16)continue;for(const[t,y]of SAYS){if(Math.abs(y.length-x.length)>1)continue;const d=gap(x,y)/y.length,m=y.length<3?.01:y.length<4?.2:.3;if(d<=m&&d<low&&known(t)){low=d;best=t}}}}
   if(!best)for(const a of alts){const x=' '+syl(a).join(' ')+' ';let n=0;for(const u of UNITS)for(const k of u.k){const y=syl(k);if(y.length>1&&y.length>n&&x.includes(' '+y.join(' ')+' ')){n=y.length;best=k}}if(best)break}return best}
 /* early：還沒講完就先試，只做聽得很清楚的口令 */
@@ -364,7 +366,7 @@ function step(d,key){if(mode==='deck'){if(d>0&&pi===pages.length-1){if(!key)say(
   if(mode==='ggb'&&d>0){ggbStep();return true}if(mode==='game'&&d>0&&game){game.next();return true}if(reveal&&d>0&&mode==='chart'){reveal();return true}return false}
 const OPEN=/^(請|幫我|你|麻煩|可以|我們|我|來|現在|今天|要|想|上|教|講|看|再)*/;
 const known=a=>!!route(fix(a),true);
-function help(){show('help',proj(el('h2',{text:'可以跟利歐說'}),el('ul',{class:'pts',style:'columns:2;column-gap:2em;font-size:clamp(20px,1.9vw,28px)'},['今天上一下二之一','介紹畢氏定理','重點、再說一次','數學史、介紹高斯','圖片、找金字塔的圖片','圖表、最近的地震、現在的氣溫','開 GeoGebra（你自己示範）','教我指令、教我中點、下一課','示範一下二之二、下一步','畫 x^3、畫四次方、畫三角形','打開簡報、下一頁、第三頁','有哪些簡報、匯入檔案','開始互動、停止作答','發問，你覺得哪裡最難','出一題給大家','玩遊戲、再來一局、換一個遊戲','終極密碼、尋寶、搶答','倒數三分鐘、抽號碼','老師後台、回黑板','安靜、大聲一點、說慢一點','按空白鍵也能叫我'].map(t=>el('li',{text:t}))))),say('這些都可以說。','point')}
+function help(){show('help',proj(el('h2',{text:'可以跟利歐說'}),el('ul',{class:'pts',style:'columns:2;column-gap:2em;font-size:clamp(20px,1.9vw,28px)'},['今天上一下二之一','介紹畢氏定理','重點、再說一次','數學史、介紹高斯','圖片、找金字塔的圖片','圖表、最近的地震、現在的氣溫','開 GeoGebra（你自己示範）','教我指令、教我中點、下一課','示範一下二之二、下一步','畫 x^3、畫四次方、畫三角形','打開簡報、下一頁、第三頁','有哪些簡報、匯入檔案','開始互動、停止作答','發問，你覺得哪裡最難','出一題給大家','玩遊戲、再來一局、換一個遊戲','終極密碼、尋寶、搶答','倒數三分鐘、抽號碼','老師後台、回黑板','安靜、大聲一點、說慢一點','按空白鍵也能叫我','關閉麥克風'].map(t=>el('li',{text:t}))))),say('這些都可以說。','point')}
 /* 回傳要做的事；peek 只看聽不聽得懂 */
 function route(raw,peek){const t=flat(raw).replace(NAME,''),d=digits(t),c=t.replace(OPEN,'');let m;const u=()=>findUnit(raw);
   if(!t)return null;
@@ -380,6 +382,8 @@ function route(raw,peek){const t=flat(raw).replace(NAME,''),d=digits(t),c=t.repl
   if(want==='ask'&&!peek){want='';return()=>live({t:raw,o:null})}
   if(want==='unit'){const x=u();if(x)return()=>{want='';intro(x)}}
   /* 畫面和聲音 */
+  if(/(關閉|關掉|關上|關|停用|收起)(你的)?麥克風|麥克風(關閉|關掉|關上|關)|(不要|別|不用)(再)?(偷)?聽了?$|停止(聆聽|收音)/.test(t))return micOff;
+  if(/(打開|開啟|開)(你的)?麥克風|麥克風(打開|開啟|開)|開始聽/.test(t))return()=>{if(!SR)return say('這個瀏覽器不能聽，請用 Edge。','oops');cue()};
   if(/^(安靜|停|停止|不要說了|閉嘴|噓)$/.test(c))return()=>{stopTalk();$('bub').hidden=true};
   if(/靜音|不要出聲/.test(t))return()=>{stopTalk();S.voice=false;save();say('好，我不出聲。')};if(/^(出聲|說話|開聲音)/.test(c))return()=>{S.voice=true;save();say('好，我會說出來。')};
   if(/大聲/.test(t))return()=>{S.loud=Math.min(1,S.loud+.25);S.voice=true;save();say(S.loud===1?'這是最大聲了，再大要調電腦。':'好，大聲一點。')};if(/小聲/.test(t))return()=>{S.loud=Math.max(.25,S.loud-.25);save();say('好，小聲一點。')};
