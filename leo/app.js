@@ -50,16 +50,19 @@ const fit=b=>{let f=26;b.style.fontSize=f+'px';while(f>13&&(b.scrollHeight>b.cli
 new MutationObserver(m=>new Set(m.map(x=>x.target.closest?.('#bub,#ggbsay')).filter(Boolean)).forEach(b=>b.hidden||fit(b))).observe($('room'),{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
 function say(t,mood='talk',read=t){lastSay=read;caption(t);act(mood);if(S.voice&&!STU)speak(read);ears()}
 function rest(id){if(hush!==id)return;talking=false;talkEnd=Date.now();gate();if(after){awake=Date.now()+after;after=0}act(Date.now()<awake?'listen':'idle');ears()}
+let useC=false;/* 電腦的聲音唸不出來，才改用 Claude 的 */
 function speak(read,plan=best){const id=++hush,parts=spoken(read).match(/[^。！？!?]+[。！？!?]*/g)||[];if(!parts.length)return;talking=true;clearTimeout(speak.g);clearTimeout(speak.w);
-  const st=tpl();if(ttsC&&!(st&&st.v)&&tts){gate();speak.g=setTimeout(()=>rest(id),4000+read.length*450);const T=tts,go=n=>T.speak(parts.join(''),st?{voice:st.cv,rate:Math.min(1.5,Math.max(.7,st.r*S.rate))}:{}).then(()=>setTimeout(()=>rest(id),350),e=>{if(hush!==id)return;if(e?.code==='busy'&&n<4)return setTimeout(()=>hush===id&&go(n+1),350);/* Claude 的聲音不能用，就換瀏覽器的 */if(window.speechSynthesis&&!/stop/.test(e?.code||'')){tts=null;clearTimeout(speak.g);speak(read);return}rest(id)});go(0);return}
+  const st=tpl();if(ttsC&&tts&&(st?!st.v:useC||!zh().length)){gate();speak.g=setTimeout(()=>rest(id),4000+read.length*450);const T=tts,go=n=>T.speak(parts.join(''),st?{voice:st.cv,rate:Math.min(1.5,Math.max(.7,st.r*S.rate))}:{}).then(()=>setTimeout(()=>rest(id),350),e=>{if(hush!==id)return;if(e?.code==='busy'&&n<12)return setTimeout(()=>hush===id&&go(n+1),110);/* Claude 的聲音不能用，就換瀏覽器的 */if(window.speechSynthesis&&!/stop/.test(e?.code||'')){tts=null;clearTimeout(speak.g);speak(read);return}rest(id)});go(0);return}
   if(!window.speechSynthesis){talking=false;return}
   if(navigator.userActivation&&!navigator.userActivation.hasBeenActive){waiting=read;talking=false;return}
   gate();
   const v=[()=>st&&st.v&&zh().find(v=>st.v.test(v.name))||zh().find(v=>v.name===S.vname)||zh()[0],()=>zh().find(v=>v.localService&&!/online/i.test(v.name)),()=>null][plan]();let begun=false,over=false;
-  const again=()=>{if(hush!==id||over)return;over=true;plan<2?speak(read,plan+1):rest(id)};speak.g=setTimeout(()=>rest(id),4000+read.length*450);
-  held=parts.map((p,k)=>{const u=new SpeechSynthesisUtterance(p);u.lang=v?v.lang:'zh-TW';if(v)u.voice=v;u.rate=Math.min(2,Math.max(.5,S.rate*(st&&st.v?st.r:1)));u.volume=S.loud;if(st&&st.v)u.pitch=st.p;else if(!plan)u.pitch=/[？?]/.test(p)?1.12:1.05;
-    u.onstart=()=>{if(hush===id){if(parts.length===lines.length)line(k);begun=true;best=plan;clearTimeout(speak.w);if(!/cheer|oops/.test($('leo').dataset.s)){clearTimeout(mood);$('leo').dataset.s='talk'}}};
-    u.onend=()=>{if(k===parts.length-1)begun?setTimeout(()=>rest(id),350):again()};u.onerror=e=>{if(!/cancel|interrupt/.test(e.error||''))begun?k===parts.length-1&&rest(id):again()};return u});
+  const again=()=>{if(hush!==id||over)return;over=true;plan<(ttsC&&tts?1:2)?speak(read,plan+1):ttsC&&tts&&!useC?(useC=true,speak(read)):rest(id)};speak.g=setTimeout(()=>rest(id),4000+read.length*450);
+  const same=parts.length===lines.length,bits=[];parts.forEach((p,k)=>{const b=bits.at(-1);b&&b.t.length+p.length<=60?(b.at.push([b.t.length,k]),b.t+=p):bits.push({t:p,at:[[0,k]]})});
+  held=bits.map((b,k)=>{const u=new SpeechSynthesisUtterance(b.t),p=b.t;u.lang=v?v.lang:'zh-TW';if(v)u.voice=v;u.rate=Math.min(2,Math.max(.5,S.rate*(st&&st.v?st.r:1)));u.volume=S.loud;if(st&&st.v)u.pitch=st.p;else if(!plan)u.pitch=/[？?]/.test(p)?1.12:1.05;
+    u.onstart=()=>{if(hush===id){if(same)line(b.at[0][1]);begun=true;best=plan;clearTimeout(speak.w);if(!/cheer|oops/.test($('leo').dataset.s)){clearTimeout(mood);$('leo').dataset.s='talk'}}};
+    u.onboundary=e=>{if(!same||hush!==id)return;const n=b.at.findLast(a=>a[0]<=e.charIndex);if(n&&n[1]>li)line(n[1])};
+    u.onend=()=>{if(k===bits.length-1)begun?setTimeout(()=>rest(id),350):again()};u.onerror=e=>{if(!/cancel|interrupt/.test(e.error||''))begun?k===bits.length-1&&rest(id):again()};return u});
   const go=()=>{if(hush!==id)return;held.forEach(u=>speechSynthesis.speak(u));speechSynthesis.resume?.();speak.w=setTimeout(()=>{if(!begun)again()},3000)};
   if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,150)}else go()}
 
@@ -534,7 +537,7 @@ function teacher(){document.body.classList.add('page');const B=$('tea');B.hidden
 
 /* 網站更新後，瀏覽器可能還留著舊的頁面：開啟時看一下有沒有新版，有就換過去 */
 if(!ART&&location.protocol==='https:'){const mine=+(document.querySelector('script[src*="app.js?v="]')?.src.match(/v=(\d+)/)||[])[1]||0;if(mine)fetch(location.pathname+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(h=>{const n=+(h.match(/app\.js\?v=(\d+)/)||[])[1]||0;if(n>mine&&kept('leoVer')!==n){kept('leoVer',n);location.replace(location.pathname+'?v='+n+HASH)}}).catch(()=>{})}
-if(!STU&&!TEA&&!NOG&&(location.protocol==='https:'||window.LEO_PRE||ONE))setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>loadG().catch(()=>{})),2500);
+if(!STU&&!TEA&&!NOG&&(location.protocol==='https:'||window.LEO_PRE||ONE))setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>loadG().catch(()=>{})),ONE?300:2500);
 if(STU)student();else if(TEA)teacher();else{now();home();if(HASH==='#g')ggb(null,true);if(HASH==='#k')keyPage();if(!ART&&/^#q./.test(HASH))try{const q=JSON.parse(decodeURIComponent(HASH.slice(2)));if(typeof q.t==='string'){history.replaceState(null,'',location.pathname);live({t:q.t.slice(0,120),o:Array.isArray(q.o)?q.o.map(x=>String(x).slice(0,60)).slice(0,6):null,a:q.a?String(q.a):undefined,w:q.w?String(q.w):undefined})}}catch{}if(store('mic')&&SR)hear();ears();if(SR&&store('mic')&&navigator.userActivation&&!navigator.userActivation.hasBeenActive){mute=true;ears()}}
 window.LEO={run,heard,S,L,get mode(){return mode},get U(){return U},get game(){return game},get pages(){return pages},findUnit,route,take,get last(){return lastSay},get G(){return G},get awake(){return awake},get rec(){return rec},guess,heard,echo};
 }
