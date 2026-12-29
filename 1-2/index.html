@@ -412,7 +412,10 @@ let waiting='',held=[],best=0,dumb=false;
 /* 依序試：選好的聲音、電腦內建的中文聲音、瀏覽器預設。哪個成功就記住，下次直接用 */
 const PLANS=[nowVoice,inside,()=>null];
 function badge(){const b=$('mute');b.hidden=STU||voiceOn&&!waiting&&!dumb;b.textContent=!voiceOn?'靜音中':waiting?'點一下開聲音':'聲音測試'}
-function sayIt(read,plan=best){const parts=spoken(read).match(/[^。！？!?]+[。！？!?]*/g)||[];if(!parts.length)return;const id=++hush;
+/* 中文旁邊的空格會被唸成停頓，拿掉 */
+const smooth=t=>t.replace(/\s+(?=[\u3000-\u9fff\uff00-\uffef])|(?<=[\u3000-\u9fff\uff00-\uffef])\s+/g,'').trim();
+function sayIt(read,plan=best){/* 短句接在一起一次說完，句子中間才不會卡；太長才分段 */
+  const parts=[];for(const p of smooth(spoken(read)).match(/[^。！？!?]+[。！？!?]*/g)||[]){const n=parts.length-1;if(n>=0&&parts[n].length+p.length<=70)parts[n]+=p;else parts.push(p)}if(!parts.length)return;const id=++hush;
   if(navigator.userActivation&&!navigator.userActivation.hasBeenActive){waiting=read;badge();return}
   while(plan===1&&!inside())plan++;
   const v=PLANS[plan](),simple=plan>0;
@@ -422,12 +425,12 @@ function sayIt(read,plan=best){const parts=spoken(read).match(/[^。！？!?]+[�
   const again=()=>{if(hush!==id||over)return;over=true;if(plan<PLANS.length-1)sayIt(read,plan+1);else{speechSynthesis.cancel();best=0;dumb=true;badge();rest()}};
   talk.guard=setTimeout(done,4000+read.length*450);
   /* 一句一句說，句子之間會自然停頓；問句語調高一點。備用聲音不調語調，免得又失敗 */
-  held=parts.map((p,k)=>{const u=new SpeechSynthesisUtterance(p);u.lang='zh-TW';if(v){u.voice=v;u.lang=v.lang}u.volume=S.vol??1;u.rate=S.rate||1;const P=S.pit||1;if(!simple)u.pitch=Math.min(2,P*(/[？?]/.test(p)?1.12:/[！!]/.test(p)?1.1:1.04));else if(plan===1&&P!==1)u.pitch=P;
+  held=parts.map((p,k)=>{const u=new SpeechSynthesisUtterance(p);u.lang='zh-TW';if(v){u.voice=v;u.lang=v.lang}u.volume=S.vol??1;u.rate=S.rate||1;const P=S.pit||1;if(!simple)u.pitch=Math.min(2,P*(/^[^。]*[？?]$/.test(p)?1.12:/^[^。]*[！!]$/.test(p)?1.1:1.05));else if(plan===1&&P!==1)u.pitch=P;
     u.onstart=()=>{if(hush!==id)return;begun=true;best=plan;if(dumb){dumb=false;badge()}if($('leo').dataset.s!=='pet'){clearTimeout(mood);$('leo').dataset.s='talk'}};if(k===parts.length-1)u.onend=()=>{if(begun&&hush===id)fire();begun?done():again()};
     u.onerror=e=>{if(hush!==id||/cancel|interrupt/.test(e.error||''))return;if(e.error==='not-allowed'){waiting=read;rest();badge()}else if(!begun)again();else if(k===parts.length-1)done()};return u});
   const go=()=>{if(hush!==id)return;held.forEach(u=>speechSynthesis.speak(u));speechSynthesis.resume?.();talk.wait=setTimeout(()=>{if(!begun)again()},2200)};
   /* 剛取消就馬上說，瀏覽器有時會整句吃掉，所以隔一下再說 */
-  if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,150)}else go()}
+  if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,60)}else go()}
 
 /* 聲音測試：分開檢查電腦喇叭和每一種中文聲音 */
 function soundTest(){hush++;talking=true;window.speechSynthesis?.cancel();hearOn();const vs=allZh();
@@ -790,7 +793,7 @@ async function askAI(raw){const id=++aiId;clearTimeout(quiet);$('words').classNa
   const say=String(r.say||'').replace(/[*#`_]/g,'').slice(0,400),got=hold=[];fromAI=true;
   try{for(const c of(Array.isArray(r.do)?r.do:[]).slice(0,4))command(fix(String(c).slice(0,80)));
     const b=String(r.board||'').trim().slice(0,90);if(b){freeQ(b);if(S.own&&S.own.k==='t'&&r.ans){S.own.r=String(r.ans).slice(0,80)}}}finally{hold=null;fromAI=false}
-  const done=got.filter(g=>g[0]!=='請大家回答。'),A=[say,...(say?[]:done.map(g=>g[0]))].filter(Boolean).join(''),B=[say,...(say?[]:done.map(g=>g[1]))].filter(Boolean).join('');
+  const done=got.filter(g=>g[0]!=='請大家回答。'),A=[say,...(say?[]:done.map(g=>String(g[0]).replace(/([^。！？!?])$/,'$1。')))].filter(Boolean).join(''),B=[say,...(say?[]:done.map(g=>String(g[1]??g[0]).replace(/([^。！？!?])$/,'$1。')))].filter(Boolean).join('');
   if(/[？?]\s*$/.test(say))waitFor(12000);
   talk(A||(r.board?'題目寫好了。':'好。'),B||(r.board?'題目寫好了，大家想想看。':'好。'));if(say){clearTimeout(quiet);quiet=setTimeout(()=>$('bub').hidden=true,Math.max(6000,say.length*330));$('words').insertAdjacentHTML('beforeend',srcTag(r.src))}mic()}
 function aiDlg(){if(ART){$('dlgIn').innerHTML='<h2>Claude</h2><p>'+(aiOn()?'已經接上你的 Claude 帳號。第一次問問題時，畫面會請你按「允許」。說給利歐的話會送到 Claude，請不要說學生的名字或個資。':AIERR[aiOff]||'現在連不到 Claude。請用電腦的 Edge 或 Chrome 登入 claude.ai，再打開這一頁。')+'</p>';$('dlgEnd').hidden=true;if(!$('dlg').open)$('dlg').showModal();return}
@@ -1164,7 +1167,7 @@ const GG=(()=>{
   /* 開著 GeoGebra 時，這幾種話不用先叫利歐 */
   const free=c=>{const t=plainT(ggN(c));return OV.mode==='gg'&&t.length<=24&&/^(請|幫我|再|然後|接著)*(畫|擦掉|清空|復原|上一步|收起來|關掉|放大|縮小|拉近|拉遠|下一步|繼續|示範|標出|下一課)/.test(t)&&!!want(c)};
   const quickG=c=>{const t=plainT(ggN(c));if(!want(c)||/然後|(加|減|等於|乘以?|除以|分之|負|和|畫|的|半徑)$/.test(t))return 0;return/^(擦掉|清空|復原|收起來|關掉|下一步|放大|縮小)$/.test(t)?500:1100};
-  if(!STU&&!TEA)setTimeout(()=>{if(S.ggUsed)(window.requestIdleCallback||setTimeout)(()=>load().catch(()=>{}))},5000);
+  const pre=()=>{if(!S.ggUsed||gP)return;if(talking||Date.now()<awake||document.hidden){setTimeout(pre,3000);return}load().catch(()=>{})};if(!STU&&!TEA)setTimeout(pre,8000);
   return{want,hide,card,state,fromAIr,free,quickG,drop,get on(){return OV.mode==='gg'}}})();
 
 const start=d=>{let o=d&&d.S;try{o=o||JSON.parse(localStorage.getItem('lianli1'))}catch{}
