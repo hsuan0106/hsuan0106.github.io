@@ -705,7 +705,7 @@ function halfSay(q,c){const o=S.tab===8?null:curE(),w=q.v==='x'?'y':'x';if(o){if
 /* 短口令說完就做，不等瀏覽器判斷整句結束 */
 let early='',earlyT=0,earlyAt=0;
 const quick=c=>{const t=plainT(c);if(!t||/然後|接著|順便/.test(t))return 0;
-  if(/^(看|公布|對)?答案$|^[上下]一[題步個]?(題|步|活動)$|^(停|暫停|繼續|停止計時|開始計時|重來|唸題目|再說一次|安靜|出聲|摸摸你?|拍拍手|蓋起來|還剩多久|目前幾分|你出一題|再出一題)$|^抽(號碼|一組)$|^顯示(大家的)?答案$|^(第.{1,2}組|每組)[加減].{1,2}分$/.test(t)||/(計時|倒數).*(秒|分鐘|分半)$/.test(t)&&secondsIn(c)>0||t.length<7&&names.some(n=>plainT(n)===t))return 420;
+  if(/^(看|公布|對)?答案$|^[上下]一[題步個]?(題|步|活動)$|^(停|暫停|繼續|停止計時|開始計時|重來|唸題目|再說一次|安靜|出聲|摸摸你?|拍拍手|蓋起來|還剩多久|目前幾分|你出一題|再出一題)$|^(可以|幫我|請|請幫我)?再?(多加?|少|增加|減少|加)[一二兩三]組[嗎吧]?$|^抽(號碼|一組)$|^顯示(大家的)?答案$|^(第.{1,2}組|每組)[加減].{1,2}分$/.test(t)||/(計時|倒數).*(秒|分鐘|分半)$/.test(t)&&secondsIn(c)>0||t.length<7&&names.some(n=>plainT(n)===t))return 420;
   if(expect||part||PREV&&!S.own)return whole(c)?1000:0;if(idea(t,digits(t))&&/(什麼|嗎|呢|哪裡|怎麼辦|意思|關係|不同|怎麼[^，]{1,4}|為什麼.{4,})$/.test(t))return 750;if(/^什麼(是|叫).{2,}$/.test(t)&&idea(t,digits(t)))return 950;return whole(c)?1000:0};
 /* 整題都聽懂了，不用等瀏覽器確定講完 */
 const whole=c=>{const q=parseQ(typeof joined==='function'?joined(c):c);return!!q&&!q.err&&!/^[chep]$/.test(q.k||'')&&!/(加|減|等於|乘以?|除以|分之|負|和|通過|逗號)$/.test(plainT(c))};
@@ -903,7 +903,7 @@ const RULES=[
   '被問到你是誰，要說你是 AI。',
   '只回傳一個 JSON 物件，不要有其他文字，欄位如下：',
   'say：要說的話。只是執行口令時留空字串。',
-  'do：要執行的口令，最多 4 個，照順序。口令要用「可用口令」的說法，數字可以換，例如「倒數三十秒」「第二組加一分」「畫二x加三y等於六的圖形」「x加y等於五和x減y等於一的交點」。沒有就給空陣列。',
+  'do：要執行的口令，最多 4 個，照順序。口令要用「可用口令」的說法，數字可以換，例如「倒數三十秒」「第二組加一分」「畫二x加三y等於六的圖形」「x加y等於五和x減y等於一的交點」。「多加一組」是增加組數，「加一分」是加分數，兩個不一樣。口令要和老師的意思完全一樣；沒有剛好符合的就給空陣列，不要用相近的口令代替，並在 say 說明做不到。',
   'board：老師要你出題，或要把題目寫上黑板時，放完整題目，最多 80 字，裡面不要有答案。其他時候留空字串。方程式、畫圖和求交點，用 do 說出來就好，網頁自己會畫、會算，不要用 board；有情境的文字題才用 board。',
   'ans：board 那一題的答案，簡短。沒有 board 就留空字串。',
   '老師還沒公布答案時，除非老師直接問你答案，不要說出黑板上那一題的答案。',
@@ -940,14 +940,14 @@ function aiJoke(r,raw){let s=String(r.say||''),p=String(r.punch||'').trim();if(r
   if(!p&&/笑話|謎語|猜謎|腦筋急轉彎/.test(raw)){const m=s.match(/^([\s\S]*?[？?])\s*([\s\S]{2,})$/);if(m&&!/^(大家|你們?|要不要|猜)/.test(m[2])){s=m[1];p=m[2]}}
   if(p&&s){const k=s.indexOf(p);if(k>0)s=s.slice(0,k);setJk(s,p);r.say=s.trim()+(/[？?]\s*$/.test(s)?'':'大家猜猜看是什麼？')}else if(jk&&!r.got)waitFor(20000)}
 /* ===== 換聲音：聲音加上語調，做成幾種模板 ===== */
-const VT=[['原本的','自然、親切',1,1,''],['溫柔老師','慢一點、柔和',.9,1.06,'f'],['活潑姐姐','快一點、有精神',1.1,1.2,'f'],['陽光哥哥','清楚、有朝氣',1.05,1.05,'m'],['沉穩老師','低一點、穩重',.92,.82,'m'],['可愛小狗','高一點、像小狗',1.08,1.5,'f'],['卡通精靈','很高、很快',1.2,1.85,'f'],['慢慢爺爺','低沉、慢慢說',.78,.62,'m'],['新聞主播','快、俐落',1.18,.96,'f'],['慢速清楚','適合唸題目',.75,1,'']];
+const VT=[['原本的','自然、親切',1,1,''],['溫柔老師','柔和',1,1.06,'f'],['活潑姐姐','聲音高一點、有精神',1,1.2,'f'],['陽光哥哥','清楚、有朝氣',1,1.05,'m'],['沉穩老師','低一點、穩重',1,.82,'m'],['可愛小狗','高高的、像小狗',1,1.5,'f'],['卡通精靈','非常高',1,1.85,'f'],['低沉爺爺','非常低',1,.62,'m'],['新聞主播','平穩、俐落',1,.96,'f'],['慢速清楚','說慢一點，適合唸題目',.75,1,'']];
 const MAN=/YunJhe|Zhiwei|Yunxi|Yunyang|Yunjian|Yunye|Kangkang|Eddy|Reed|Rocko|Grandpa|male\b(?<!female)/i,LADY=/HsiaoChen|HsiaoYu|Hanhan|Yating|Mei-?Jia|Google|Xiao|Huihui|Yaoyao|Ting-?Ting|Shelley|Sandy|Flo\b|Grandma/i;
 let vBase=null;
 const vFor=k=>{const g=VT[k][4],a=allZh();return vBase||g&&(a.find(v=>(g==='m'?MAN:LADY).test(v.name)&&/TW/i.test(v.lang))||a.find(v=>(g==='m'?MAN:LADY).test(v.name)))||(k?nowVoice():zhVoices()[0])};
-function useVoice(k){const v=vFor(k);S.vname=v?v.name:'';S.rate=VT[k][2];S.pit=VT[k][3];S.tpl=k;S.vt=Date.now();best=S.plan=0;voiceOn=true;dumb=false;vo();save();
+function useVoice(k){const v=vFor(k);S.vname=v?v.name:'';S.rate=VT[k][2];S.pit=VT[k][3];S.tpl=k;S.vt=Date.now();S.v1=1;best=S.plan=0;voiceOn=true;dumb=false;vo();save();
   try{localStorage.setItem('leoVoice',JSON.stringify({vname:S.vname,rate:S.rate,pit:S.pit,tpl:k,vt:S.vt}))}catch{}}
 /* 別的單元換過聲音，這個單元也跟著換 */
-function sameVoice(){try{const z=JSON.parse(localStorage.getItem('leoVoice'));if(z&&z.vt>(S.vt||0)){Object.assign(S,z);best=S.plan=0;save()}}catch{}}
+function sameVoice(){try{if(S.tpl>0&&S.tpl<9&&!S.v1){S.rate=1;S.v1=1;save()}const z=JSON.parse(localStorage.getItem('leoVoice'));if(z&&z.vt>(S.vt||0)){Object.assign(S,z);if(z.tpl<9&&z.rate===[1,.9,1.1,1.05,.92,1.08,1.2,.78,1.18][z.tpl])S.rate=1;best=S.plan=0;save()}}catch{}}
 const vName=v=>v.name.replace(/^Microsoft /,'').replace(/ (Online )?(\(Natural\) )?- Chinese.*$/,'');
 function voiceDlg(){hush++;talking=true;window.speechSynthesis?.cancel();hearOff();vBase=null;const vs=allZh();
   $('dlgIn').innerHTML='<h2>換聲音</h2><p>'+(vs.length?'按「試聽」，喜歡就按「用這個」。':'這個瀏覽器沒有中文聲音，請改用 Edge 或 Chrome。')+'</p>'+(vs.length>1?`<p><label for="vsel">聲音來源</label> <select id="vsel"><option value="">自動搭配</option>${vs.map((v,k)=>`<option value="${k}">${esc(vName(v))}</option>`).join('')}</select></p>`:'')
@@ -1038,7 +1038,7 @@ function preview(c){c=c.replace(/(我|老師)?(想|要|來|現在)*(老師)?出(
 function endPreview(){clearTimeout(prevT);if(!PREV)return;const p=PREV;PREV=null;S.own=p.own;S.tab=p.tab;({shown,msg,step,inp,look,G0,ans}=p);panel();draw()}
 function idea(t){if(t.length<9&&!/什麼|怎麼|為何|為什麼|如何|嗎|意思|哪|幾|重點/.test(t)&&tabs.some(k=>k.test(t)))return'';if(!QW.test(t)&&!/重點|複習/.test(t))return'';for(const[k,a]of FAQ)if(k.test(t))return a;return''}
 
-const HELP=[['聊天和時事',['說笑話','看答案','說時事','換一則時事','換聲音','換可愛小狗的聲音','不要找時事']],['上課',['下一題','上一題','第三題','下一步','對答案','看答案','為什麼','唸題目','再說一次','重來','下一個活動']],['隨口出題',['畫二x加三y等於六的圖形','y等於負三的圖形','二x加五y等於十和兩軸的交點','三x加四y等於負十二不通過第幾象限','y等於三x加一會通過原點嗎','x加三y等於五和二x減y等於三的交點','三x加by等於負一通過二逗號負一，b是多少','通過一逗號二和三逗號六的直線','x減y等於一和三x加四y等於二十四和x軸圍成的面積','你出一題','出一題求交點的','出一題象限的','我要出題']],['說答案和做法',['選 B','二逗號三','多描幾個點','畫出圖形','連起來','答案是三','y等於二x加一']],['問觀念',['今天的重點是什麼','怎麼畫圖形','為什麼兩個點就夠了','和x軸的交點怎麼找','x軸的方程式是什麼','怎麼知道有沒有通過原點','交點和聯立方程式有什麼關係','兩個點怎麼求方程式','面積怎麼算','最容易錯在哪裡']],['時間',['給大家三分鐘討論','倒數一分半','再加三十秒','還剩多久','開始計時','過了多久','暫停','繼續','停止計時','現在幾點']],['分組和抽籤',['第二組加一分','每組加一分','目前幾分','復原分數','抽號碼','抽三個人','抽一組']],['學生作答',['學生作答','收到幾份','顯示大家的答案','最多人選什麼','蓋起來','發問，今天學到什麼']],['秩序和鼓勵',['請大家安靜','摸摸你','拍拍手','加油','講個笑話','上課了','下課了']],['利歐的聲音',['說慢一點','說快一點','大聲一點','小聲一點','換聲音','聲音測試','安靜','出聲']]];
+const HELP=[['聊天和時事',['說笑話','看答案','說時事','換一則時事','換聲音','換可愛小狗的聲音','不要找時事']],['上課',['下一題','上一題','第三題','下一步','對答案','看答案','為什麼','唸題目','再說一次','重來','下一個活動']],['隨口出題',['畫二x加三y等於六的圖形','y等於負三的圖形','二x加五y等於十和兩軸的交點','三x加四y等於負十二不通過第幾象限','y等於三x加一會通過原點嗎','x加三y等於五和二x減y等於三的交點','三x加by等於負一通過二逗號負一，b是多少','通過一逗號二和三逗號六的直線','x減y等於一和三x加四y等於二十四和x軸圍成的面積','你出一題','出一題求交點的','出一題象限的','我要出題']],['說答案和做法',['選 B','二逗號三','多描幾個點','畫出圖形','連起來','答案是三','y等於二x加一']],['問觀念',['今天的重點是什麼','怎麼畫圖形','為什麼兩個點就夠了','和x軸的交點怎麼找','x軸的方程式是什麼','怎麼知道有沒有通過原點','交點和聯立方程式有什麼關係','兩個點怎麼求方程式','面積怎麼算','最容易錯在哪裡']],['時間',['給大家三分鐘討論','倒數一分半','再加三十秒','還剩多久','開始計時','過了多久','暫停','繼續','停止計時','現在幾點']],['分組和抽籤',['多一組','少一組','分成六組','第二組加一分','每組加一分','目前幾分','復原分數','抽號碼','抽三個人','抽一組']],['學生作答',['學生作答','收到幾份','顯示大家的答案','最多人選什麼','蓋起來','發問，今天學到什麼']],['秩序和鼓勵',['請大家安靜','摸摸你','拍拍手','加油','講個笑話','上課了','下課了']],['利歐的聲音',['說慢一點','說快一點','大聲一點','小聲一點','換聲音','聲音測試','安靜','出聲']]];
 /* 調整做法的口令 */
 function doing(t,d){const yes=w=>{talk(w);return true};
   if(/下一?步|再一步|繼續做|往下做/.test(t)||/這一?題.*(怎麼|如何)|(怎麼|如何).*這一?題/.test(t)&&allSteps().length){if(nextStep()){const w=$('work'),l=w&&w.lastElementChild,g=l&&l.querySelector('em');talk(shown?'做完了，答案在黑板上。':!l?'好。':g?g.textContent+'。':l.querySelector('table')?'整理成表格看看。':plain(l.innerHTML))}else talk('沒有下一步了。');return true}
@@ -1092,6 +1092,12 @@ function more(raw,t,d){let m;const yes=(a,b)=>{talk(a,b);return true};
   const cal=calc(t);if(cal)return yes(cal);
   const a=idea(t);if(a){leo('talk');return yes(a)}
   return false}
+/* 增加、減少組數：和「第二組加一分」「每組加一分」分開 */
+function groupsSay(t){const d=digits(t.replace(/([一二兩三四五六七八\d])個?小?[足族祖阻卒](?=$|[嗎吧呢喔啊了])/g,'$1組').replace(/[家佳嘉](?=[一二兩三四五六七八\d]個?小?組)/g,'加').replace(/(\d|[一二兩三四五六七八])(?:個|小)+組/g,'$1組'));if(/解|題|抽|答|第|每|各|\d組.*[加扣減]|分(?![成為])/.test(d))return false;
+  const m=d.match(/(分成|分為|改成|改為|變成|調成|設成|總共|一共|加到|減到|增加到|減少到|多加|增加|新增|減少|多|少|加|減|刪掉?|拿掉|去掉|扣掉)了?(\d+)組/);if(!m)return false;
+  const n0=S.score.length,k=+m[2],up=/^(多加|增加|新增|多|加)$/.test(m[1]),down=/^(減少|少|減|刪掉?|拿掉|去掉|扣掉)$/.test(m[1]),want1=up?n0+k:down?n0-k:k,n=Math.max(2,Math.min(8,want1));
+  if(n!==n0){if(n<n0)keepScore();while(S.score.length<n)S.score.push(0);S.score.length=n;teams()}
+  talk((want1>8?'最多 8 組。':want1<2?'最少 2 組。':'好，')+`現在有 ${n} 組。`);return true}
 function command(raw){if(expect==='y')expect='';
   if(aiOn()&&!fromAI&&/出.{0,4}題|設計|想一?題/.test(raw)&&/應用|情境|生活|故事|有關|關於|同籠/.test(raw)&&!parseQ(raw)){askAI(raw);return}
   const t=raw.replace(NAME,'').replace(/[，,。！!？?\s]/g,''),d=digits(t);let m;
@@ -1102,6 +1108,7 @@ function command(raw){if(expect==='y')expect='';
   if(aiOn()&&!fromAI&&(m=raw.replace(NAME,'').match(/(?:問你|考你|請問|問題)(?:一下|是)?[，,：:\s]*(.{4,})$/))&&FREE.test(m[1])&&freeAsk(plainT(m[1]))){askAI(m[1]);return}
   if(/問你|考你|問一題|有(一個|個)?問題/.test(t)){expect='a';tries=0;part='';waitFor(15000);talk('好，你問。');return}
   {const q=parseQ(raw.replace(NAME,''));if(q&&q.k==='c'&&pairSay(q))return;if(q&&!/^[ch]$/.test(q.k)){ownGo(q,true);return}}
+  if(groupsSay(t))return;
   if(timing(raw.replace(NAME,''),t))return;
   if(!/下一?步|這一?題|\d組/.test(d)){const a=aiOn()&&!MATHY.test(t)?'':idea(t);if(a){leo('talk');talk(a);return}}
   if(doing(t,d))return;
