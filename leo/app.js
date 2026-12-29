@@ -145,7 +145,7 @@ function findUnit(raw){const t=fix(raw).replace(/\s/g,''),v=volOf(t),m=digits(t.
 const findHist=t=>{let b='',len=1;for(const k in HIST)for(const w of [...HIST[k][0].split(' '),HIST[k][1]])if(w.length>len&&t.includes(w)){b=k;len=w.length}return b};
 
 /* ===== 黑板首頁 ===== */
-function home(){show('home',el('section',{class:'proj plain'},el('h2',{text:ART?'想問什麼？':'今天上什麼？'}),ART&&el('p',{class:'say'},'這裡是問答。上課、畫圖請開 ',el('a',{href:'https://hsuan0106.github.io/leo/',target:'_blank',rel:'noopener',text:'hsuan0106.github.io/leo'}))));$('now').textContent=''}
+function home(){show('home',el('section',{class:'proj plain'},el('h2',{text:ART?'想問什麼？':'今天上什麼？'})));$('now').textContent=''}
 
 /* ===== 單元介紹、數學史 ===== */
 let point=0;
