@@ -1012,7 +1012,7 @@ $('openLive').onclick=dlg;$('dlgX').onclick=()=>$('dlg').close();
 $('dlgEnd').onclick=async()=>{const r=await call({a:'set',key:L.key,s:'',q:'',rev:true},3);if(r.err){$('dlgIn').insertAdjacentHTML('beforeend','<p class="cr">沒有連上，請再按一次。</p>');return}L.on=false;L.show=false;kept('leoLive13',null);$('dlg').close();fresh();talk('作答結束了。')};
 $('dlg').addEventListener('submit',async e=>{e.preventDefault();const key=$('pw').value.trim(),typedCls=$('cls').value.trim();$('why').textContent='連線中…';const w=await call({a:'who',key},3);
   if(w.err==='key'||w.err==='net'){$('why').textContent=w.err==='key'?'密碼不對。':'連不上後台，檢查部署的存取權是不是「所有人」。';return}
-  const cls=w.cls||typedCls,z=new Date(),p=n=>String(n).padStart(2,'0'),s=`${z.getFullYear()}-${p(z.getMonth()+1)}-${p(z.getDate())} ${p(z.getHours())}:${p(z.getMinutes())}${cls?' '+cls:''}`;
+  const cls=w.cls||typedCls,z=new Date(),p=n=>String(n).padStart(2,'0'),s=`${z.getFullYear()}-${p(z.getMonth()+1)}-${p(z.getDate())} ${p(z.getHours())}:${p(z.getMinutes())}${cls?' '+cls.slice(0,20):''}｜1-3 應用問題`;
   const r=await call({a:'set',key,s,q:'x',rev:false},3);
   if(!r.ok){$('why').textContent=r.err==='key'?'密碼不對。':'連不上後台，檢查部署的存取權是不是「所有人」。';return}
   Object.assign(L,{on:true,c:w.c||1,s,key,n:0,v:[],q:'',show:false});aiOff='';aiTag();sent='';kept('leoLive13',{s,key,c:L.c});dlg();fresh()});
