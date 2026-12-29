@@ -585,9 +585,9 @@ function sayIt(read,plan=best){const parts=spoken(read).match(/[^。！？!?]+[�
   if(navigator.userActivation&&!navigator.userActivation.hasBeenActive){waiting=read;badge();return}
   while(plan===1&&!inside())plan++;
   const v=PLANS[plan](),simple=plan>0;
-  talking=true;let begun=false,over=false;clearTimeout(talk.guard);clearTimeout(talk.wait);
-  const rest=()=>{talking=false;if(after){awake=Date.now()+after;after=0}soft=Date.now()+10000;clearTimeout(talk.guard);clearTimeout(talk.wait);if(ear)leo('listen');else if($('leo').dataset.s==='talk')leo('idle')};
-  const done=()=>setTimeout(()=>{if(hush===id)rest()},220);
+  talking=true;hearOff();let begun=false,over=false;clearTimeout(talk.guard);clearTimeout(talk.wait);
+  const rest=()=>{talking=false;saidAt=Date.now();hearOn();if(after){awake=Date.now()+after;after=0}soft=Date.now()+10000;clearTimeout(talk.guard);clearTimeout(talk.wait);if(ear)leo('listen');else if($('leo').dataset.s==='talk')leo('idle')};
+  const done=()=>setTimeout(()=>{if(hush===id)rest()},300);
   const again=()=>{if(hush!==id||over)return;over=true;if(plan<PLANS.length-1)sayIt(read,plan+1);else{speechSynthesis.cancel();best=0;dumb=true;badge();rest()}};
   talk.guard=setTimeout(done,4000+read.length*450);
   /* 一句一句說，句子之間會自然停頓；問句語調高一點。備用聲音不調語調，免得又失敗 */
@@ -599,7 +599,7 @@ function sayIt(read,plan=best){const parts=spoken(read).match(/[^。！？!?]+[�
   if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,150)}else go()}
 
 /* 聲音測試：分開檢查電腦喇叭和每一種中文聲音 */
-function soundTest(){hush++;talking=true;window.speechSynthesis?.cancel();const vs=allZh();
+function soundTest(){hush++;talking=true;window.speechSynthesis?.cancel();hearOn();const vs=allZh();
   $('dlgIn').innerHTML='<h2>聲音測試</h2><p><b>先按「嗶一聲」。</b>聽不到的話，是電腦沒出聲：檢查音量、分頁是不是設成靜音，或聲音送到投影機、耳機了。</p><div class="row"><button class="main" id="tone">嗶一聲</button><span id="toneS"></span></div><p style="margin-top:16px"><b>再試每一種聲音。</b>'+(vs.length?'聽得到的，就按「用這個」。':'這個瀏覽器沒有中文聲音。')+'</p><div id="vlist">'+[...vs,null].map((v,k)=>`<div class="row" data-v="${k}"><button data-try>試聽</button><button data-use>用這個</button><span>${v?esc(v.name.replace(/^Microsoft /,'').replace(/ - Chinese.*$/,''))+(v.localService&&!/online/i.test(v.name)?'（內建）':'（要網路）'):'瀏覽器預設'}</span><b></b></div>`).join('')+'</div>';
   $('dlgIn').insertAdjacentHTML('beforeend','<p style="margin-top:16px"><b>最後試麥克風。</b>'+(ear?'說「利歐」，看下面有沒有出現字。':'麥克風現在關著，先關掉這個視窗，點一下利歐打開。')+'</p><p id="heardS" class="cx" style="font-size:26px;min-height:1.6em"></p>');$('dlgEnd').hidden=true;if(!$('dlg').open)$('dlg').showModal();
   $('tone').onclick=()=>{beep([523,659,784],.2);$('toneS').textContent=audio&&audio.state==='closed'?'電腦不讓網頁出聲':'已經播出，聽得到嗎？'};
@@ -612,6 +612,12 @@ $('dlg').addEventListener('close',()=>{if($('vlist')){hush++;talking=false;windo
 addEventListener('pointerup',()=>{if(waiting){const w=waiting;waiting='';badge();if(voiceOn)setTimeout(()=>{if(!talking)sayIt(w)},60)}});
 function menu(open){$('menu').hidden=!open;if(!open)$('bub').hidden=true}
 
+/* 利歐說話時把麥克風關掉，說完再開，才不會聽到自己的聲音 */
+let deaf=false,saidAt=0;
+function hearOff(){if(!ear||!rec||deaf)return;deaf=true;try{early?rec.stop():rec.abort()}catch{}mic()}
+function hearOn(){if(!deaf)return;deaf=false;if(ear&&rec&&!document.hidden)try{rec.start()}catch{}mic()}
+/* 剛說完時，喇叭的尾音如果還被聽進去，和剛才說的話很像就不理 */
+const echo=t=>{const a=plainT(t),b=plainT(lastSay||'');if(Date.now()-saidAt>1800||a.length<4||NAME.test(t))return false;let n=0;for(let k=0;k<a.length-1;k++)if(b.includes(a.slice(k,k+2)))n++;return n/(a.length-1)>=.7};
 /* 語音輸入 */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,ear=false,awake=0;
 const NAME=/[利里力李莉立麗理禮黎離裡裏栗璃俐粒]\s*[歐毆鷗奧偶嘔]|\b(?:leo|rio|lio|li ?o)\b|^\s*(?:嘿|嗨|欸|喂|hey|hi)?[，,\s]*(?:理由|里由|雷歐|淚歐|里奧|旅歐|綠歐|溜歐|劉歐|小狗)/i;
@@ -620,7 +626,7 @@ function hear(cont,cb){
   if(!SR){talk('這個瀏覽器不能聽我說話，請用 Edge 或 Chrome。');return null}
   const r=new SR();r.lang='zh-TW';r.continuous=cont;r.interimResults=false;r.maxAlternatives=5;
   r.onresult=e=>{for(let k=e.resultIndex;k<e.results.length;k++)if(e.results[k].isFinal){const a=[...Array(e.results[k].length||1).keys()].map(n=>e.results[k][n]?.transcript.trim()).filter(Boolean);cb(a[0],a)}};return r}
-function mic(){const m=$('mic');m.hidden=!SR||!ear&&S.mic===undefined;m.className=ear?'':'off';m.textContent=ear?(Date.now()<awake?'請說':'叫「利歐」'):'麥克風關著';$('keep').setAttribute('aria-pressed',ear);if(ear){if(!talking&&$('leo').dataset.s==='idle')leo('listen')}else if($('leo').dataset.s==='listen')leo('idle')}
+function mic(){const m=$('mic');m.hidden=!SR||!ear&&S.mic===undefined;m.className=ear?'':'off';m.textContent=ear?deaf?'利歐在說話':(Date.now()<awake?'請說':'叫「利歐」'):'麥克風關著';$('keep').setAttribute('aria-pressed',ear);if(ear){if(!talking&&$('leo').dataset.s==='idle')leo('listen')}else if($('leo').dataset.s==='listen')leo('idle')}
 function stopMic(){ear=false;const r=rec;rec=null;try{r&&r.abort()}catch{}mic()}
 /* 麥克風開著時：叫牠的名字才做事；剛點過牠，或剛叫過牠，10 秒內不用再叫名字 */
 /* 聽錯的同音字，照讀音改回上課會用的詞 */
@@ -708,7 +714,7 @@ function startMic(){if(ear)return;const r=hear(true,(t,alts=[t])=>{alts=alts.map
     /* 已經搶先做了，最後結果只處理多出來的話 */
     if(early){const e0=early;early='';clearTimeout(earlyT);if(Date.now()-earlyAt<6000){const full0=(t.match(NAME)?t.slice(t.search(NAME)).replace(NAME,''):t).replace(/^[，,。\s]+/,''),x=plainT(full0),y=plainT(e0);if(x!==y&&whole(full0)&&!sameQ(full0,e0)||x!==y&&x.length>y.length&&idea(x,digits(x))&&idea(x,digits(x))!==idea(y,digits(y))){hush++;talking=false;speechSynthesis.cancel();part='';heard(full0);return}if(x.length-y.length<3)return;const cut=t.search(/然後|接著|順便|並且/);if(cut<0)return;heard(t.slice(cut).replace(/^(然後再?|接著|順便|並且)/,''));return}}
     const nd=alts.filter(a=>NAME.test(a)),named=nd.length?bestOf(nd):'';
-    if(talking){if(!named||NAME.test(lastSay))return;hush++;talking=false;speechSynthesis.cancel()}
+    if(talking)return;
     if(named){const m=named.match(NAME),c=named.slice(m.index+m[0].length).replace(/^[，,。！!？? ]+/,'');
       if(/^(啊|呀|喂|在嗎|在不在|你好|哈囉|我問你|問你)?[。？！?!]?$/.test(c)){expect='';part='';waitFor(12000);talk(pickOne(['在，怎麼了？','嗯？請說。','我在，請說。','來了，什麼事？']));leo('listen');return}
       part='';expect='';heard(c);return}
@@ -716,17 +722,17 @@ function startMic(){if(ear)return;const r=hear(true,(t,alts=[t])=>{alts=alts.map
     if(Date.now()<soft){const a=alts.find(softOk);if(a)heard(a)}});
   if(!r)return;
   /* 正在聽你說的時候，把聽到的字即時顯示出來 */
-  const base=r.onresult;r.interimResults=true;r.onresult=e=>{let t='';for(let k=e.resultIndex||0;k<e.results.length;k++)t+=e.results[k][0].transcript;t=fix(t);
+  const base=r.onresult;r.interimResults=true;r.onresult=e=>{let t='';for(let k=e.resultIndex||0;k<e.results.length;k++)t+=e.results[k][0].transcript;t=fix(t);if(deaf&&!early||echo(t)){clearTimeout(earlyT);return}
     clearTimeout(earlyT);if(!talking&&!e.results[e.results.length-1].isFinal&&!early){const n0=t.match(NAME),c0=n0?t.slice(n0.index+n0[0].length).replace(/^[，,。\s]+/,''):t;const wq=(n0||Date.now()<awake)&&quick(c0);if(wq)earlyT=setTimeout(()=>{if(talking)return;early=c0;earlyAt=Date.now();heard(c0)},wq)}
     if($('heardS'))$('heardS').textContent=t;else if(!talking&&(Date.now()<awake||NAME.test(t))&&$('menu').hidden){const nm=t.match(NAME);if(Date.now()<awake||nm)preview(nm?t.slice(nm.index+nm[0].length).replace(/^[，,。\s]+/,''):t);clearTimeout(quiet);$('words').className='';$('words').textContent=t+'…';$('bub').hidden=false;quiet=setTimeout(()=>$('bub').hidden=true,5000);if(Date.now()<awake)awake=Math.max(awake,Date.now()+4000)}
     base(e)};
   rec=r;ear=true;S.mic=true;save();mic();let bad=false;
   r.onerror=e=>{const m=micErr(e.error);if(m){bad=true;talk(m)}};
-  r.onend=()=>{if(rec!==r)return;if(bad){stopMic();return}const re=()=>{if(rec===r&&!document.hidden)try{r.start()}catch{setTimeout(re,300)}};setTimeout(re,60)};
+  r.onend=()=>{if(rec!==r)return;if(bad){stopMic();return}const re=()=>{if(rec===r&&!deaf&&!document.hidden)try{r.start()}catch{setTimeout(re,300)}};setTimeout(re,60)};
   try{r.start()}catch{stopMic()}}
 const micBtn=()=>{if(ear){stopMic();S.mic=false;awake=after=soft=0;expect=part='';save();mic();talk('好，麥克風關了。')}else{awake=Date.now()+10000;startMic()}};$('mic').onclick=micBtn;
-document.addEventListener('visibilitychange',()=>{if(rec)try{document.hidden?rec.abort():rec.start()}catch{}});
-setInterval(()=>{if(ear)mic()},1000);
+document.addEventListener('visibilitychange',()=>{if(rec)try{document.hidden?rec.abort():deaf||rec.start()}catch{}});
+setInterval(()=>{if(deaf&&!talking)hearOn();if(ear)mic()},1000);
 
 /* ===== 老師隨口出題：說式子或方程式就會做 ===== */
 /* 「三乘以括號 x 加二 y 括號」：括號一開一關 */
@@ -1102,7 +1108,7 @@ el.onpointermove=e=>{if(!g){if(e.pointerType==='mouse'){const d=e.clientX-lx;if(
   pet.style.cssText=`left:${l}px;top:${t}px;right:auto;bottom:auto`;pet.classList.toggle('flip',l<innerWidth/2);pet.classList.toggle('top',t<innerHeight/2)};
 let moved=false;el.onpointerup=el.onpointercancel=()=>{clearTimeout(hold);moved=!!(g?.mv||g?.pet);g=null};
 el.onclick=()=>{if(moved){moved=false;return}if(!$('menu').hidden){menu(false);return}
-  if(!SR){openMenu();return}if(!ear)startMic();expect=part='';waitFor(12000);talk(pickOne(['在，怎麼了？','我在，請說。','來了，什麼事？']));leo('listen')};
+  if(!SR){openMenu();return}if(!ear)startMic();expect=part='';if(talking){hush++;talking=false;speechSynthesis.cancel();awake=Date.now()+12000;after=0;clearTimeout(quiet);$('words').className='';$('words').textContent='請說。';$('bub').hidden=false;quiet=setTimeout(()=>$('bub').hidden=true,6000);leo('listen');hearOn();mic();return}waitFor(12000);talk(pickOne(['在，怎麼了？','我在，請說。','來了，什麼事？']));leo('listen')};
 const openMenu=()=>{if(!$('menu').hidden){menu(false);return}menu(true);clearTimeout(quiet);$('words').className='';$('words').textContent='要做什麼？';$('bub').hidden=false};$('petmenu').onclick=openMenu}
 $('menu').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='keep')micBtn();else if(b.id==='vo'){voiceOn=!voiceOn;if(!voiceOn)speechSynthesis?.cancel();vo()}else{menu(false);command(b.textContent)}};
