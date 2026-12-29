@@ -1283,7 +1283,7 @@ const GG=(()=>{
   function want(c){if(STU||TEA)return null;const raw=ggN(c).replace(/^[，,\s]+/,''),t=plainT(raw),has=GN.test(t),on=OV.mode==='gg',r=t.replace(/geogebra/ig,'');let k;
     if(OV.mode&&(/^(請|可以|幫我|把|它|圖|這個)*(收起來|收掉|關掉|關閉|關起來|關上|隱藏|不用了)(它|了|吧|嗎)?$/.test(r)||/^(請|幫我)?(關掉|關閉|收起|結束|離開)/.test(r)&&has||/^回(到)?(黑板|題目|上課|課程)/.test(r)))return()=>{hide();talk('好。')};
     if(has&&/^(請|幫我)?(關掉|關閉|收起來?)/.test(r))return()=>talk('GeoGebra 沒有開著。');
-    if(on){if(/^(全部|把|圖|畫面|都)*(擦掉|清空|清除|清掉|重畫|重來|刪掉)(全部|圖|畫面)?$/.test(r))return wipe;if(/^(復原|還原|上一步|退回上?一?步?|剛剛那個不要)$/.test(r))return()=>{steps=[];let b;while((b=past.pop())&&!b.some(n=>G.exists(n)));if(b)b.forEach(n=>{try{G.deleteObject(n)}catch{}});else G.undo();talk('好，退回一步。')};
+    if(on){if(/^(全部|把|圖|畫面|都)*(擦掉|清空|清除|清掉|重畫|重來|刪掉)(全部|圖|畫面)?$/.test(r))return wipe;if(/^(復原|還原|上一步|退回上?一?步?|剛剛那個不要)$/.test(r))return()=>{steps=[];let b;while((b=past.pop())&&!b.some(n=>G.exists(n)));if(b)b.forEach(n=>{try{G.deleteObject(n)}catch{}});else G?.undo();talk('好，退回一步。')};
       if(/^(再)?(放大|拉近)(一點|一些)?$/.test(r))return()=>zoom(1.5);if(/^(再)?(縮小|拉遠)(一點|一些)?$/.test(r))return()=>zoom(1/1.5);if(steps.length&&/^(下一步|繼續|再來|然後呢|好)$/.test(r))return step;
       if(li>=0&&/^(下一課|下一個指令|學下一個|下一個)$/.test(r))return()=>demo(LESSONS[(li+1)%LESSONS.length].g,(li+1)%LESSONS.length);if(li>0&&/^(上一課|上一個指令)$/.test(r))return()=>demo(LESSONS[li-1].g,li-1)}
     if(/指令(表|教學|有哪些|清單)|哪些指令|(教我|學)(用)?$/.test(r)&&(has||on||/指令/.test(r)))return lessons;
