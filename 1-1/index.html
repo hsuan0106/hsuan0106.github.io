@@ -996,7 +996,7 @@ function live(){const on=L.on&&canAsk();$('live').hidden=!on;if(!on)return;const
 function crowd(){live();const el=$('crowd'),t=S.tab;if(!L.on||!L.show||L.q!==qid()||!asks(t)){el.innerHTML='';return}
   const vs=[...L.v].sort((a,b)=>b[1]-a[1]),max=Math.max(1,...vs.map(v=>v[1]));
   const O=openQ(t,S.i[t],S.own);
-  if(O)el.innerHTML='<div class="log">'+vs.slice(0,40).map(v=>`<span class="${shown?good1(v[0])?'yes':'no':''}">${pretty(esc(v[0]))}${v[1]>1?`（${v[1]} 人）`:''}</span>`).join('')+'</div>'+(vs.length>40?`<div>其他答案 ${vs.slice(40).reduce((a,v)=>a+v[1],0)} 人</div>`:'')+(shown&&sols(O).list.length?`<div>找到 ${vs.filter(v=>v[0]!==NOSOL&&good1(v[0])).length} 組不同的解。</div>`:'');
+  if(O)el.innerHTML='<div class="log" style="font-size:22px">'+vs.slice(0,40).map(v=>`<span class="${shown?good1(v[0])?'yes':'no':''}">${pretty(esc(v[0]))}${v[1]>1?`（${v[1]} 人）`:''}</span>`).join('')+'</div>'+(vs.length>40?`<div>其他答案 ${vs.slice(40).reduce((a,v)=>a+v[1],0)} 人</div>`:'')+(shown&&sols(O).list.length?`<div>找到 ${vs.filter(v=>v[0]!==NOSOL&&good1(v[0])).length} 組不同的解。</div>`:'');
   else if(t===6)el.innerHTML='<div class="notes">'+vs.filter(v=>!L.hid.has(v[0])).map(v=>`<button data-h="${esc(v[0])}" title="點一下拿掉這張">${esc(v[0])}${v[1]>1?`（${v[1]} 人）`:''}</button>`).join('')+'</div>';
   else{const top=vs.slice(0,6),rest=vs.slice(top.length).reduce((a,v)=>a+v[1],0);
     el.innerHTML=top.map(v=>`<div class="bar ${shown&&v[0]===want()?'ok':''}"><span>${pretty(esc(v[0]))}</span><i style="width:${v[1]/max*100}%"></i><span>${v[1]} 人</span></div>`).join('')+(rest?`<div>其他答案 ${rest} 人</div>`:'')}
