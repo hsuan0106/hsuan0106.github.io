@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>利歐上課</title>
+<meta name="description" content="國中數學課的小狗助教利歐。用說的就能投影介紹課本單元、數學史、真實圖片和圖表，示範 GeoGebra，開簡報，讓學生掃碼作答，還能玩遊戲。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* 黑板綠、木框、粉筆白；黃粉筆是重點，藍粉筆是投影，紅粉筆是提醒 */
+:root{color-scheme:dark;--bg:#21443a;--deep:#19362e;--ink:#f6f3e6;--soft:#c9d6cb;--x:#ffd95e;--y:#8fd6f5;--red:#ff9d8a;--wood:#8a5a33;--wood2:#6b4324}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:22px/1.5 "LXGW WenKai TC","BiauKai","DFKai-SB","Kaiti TC","PingFang TC","Microsoft JhengHei",serif;overflow:hidden}
+h1,h2,h3,p,ol,ul,figure{margin:0;padding:0}button,input,textarea{font:inherit;color:inherit}a{color:var(--y)}
+:focus-visible{outline:3px solid var(--x);outline-offset:2px}
+.x{color:var(--x)}.y{color:var(--y)}.r{color:var(--red)}.soft{color:var(--soft)}small{font-size:.72em}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* 黑板 */
+#room{position:fixed;inset:0;border:14px solid var(--wood);border-top-color:#a8733f;border-bottom-color:var(--wood2);background:radial-gradient(ellipse at 40% 35%,#2a5548,var(--bg) 70%);overflow:hidden}
+#now{position:absolute;left:28px;top:12px;font-size:22px;color:var(--soft)}
+#clock{position:absolute;right:28px;top:6px;font-size:64px;line-height:1;font-weight:700;color:var(--x);font-variant-numeric:tabular-nums;z-index:4}#clock.hurry{color:var(--red)}
+/* 投影：利歐腳下的小投影機照出來的平面 */
+#view{position:absolute;left:28px;right:250px;top:56px;bottom:26px;z-index:2;display:grid}
+body.wide #view{right:28px}
+#beam{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.proj{scrollbar-width:thin;scrollbar-color:#8fd6f566 transparent;position:relative;overflow:auto;border:2px solid #8fd6f599;border-radius:4px;background:repeating-linear-gradient(#8fd6f50f 0 2px,transparent 2px 5px),#8fd6f514;padding:clamp(18px,2.6vw,40px);transform-origin:100% 100%;animation:up .55s cubic-bezier(.2,.8,.3,1) both}
+@keyframes up{from{opacity:0;transform:scale(.25,.06)}60%{opacity:1;transform:scale(1,.12)}}
+.proj.plain{background:none;border-color:transparent}
+.proj h2{font-size:clamp(28px,min(4.4vw,8vh),64px);line-height:1.15;font-weight:700;text-wrap:balance}
+.proj h2 small{display:block;font-size:.42em;color:var(--y);font-weight:400;margin-bottom:.3em}
+.proj .big{font-size:clamp(19px,min(2.5vw,4.6vh),40px);line-height:1.5}
+.pts{list-style:none;margin-top:.7em;font-size:clamp(19px,min(2.5vw,4.6vh),40px)}.pts li{padding:.16em 0 .16em 1.1em;text-indent:-1.1em}.pts li::before{content:"・";color:var(--x);display:inline-block;width:1.1em;text-indent:0}
+.pts li.new{color:var(--x)}
+.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,3vw,48px);align-items:start}
+figure img{display:block;max-width:100%;max-height:calc(100vh - 250px);margin:auto;border-radius:3px;box-shadow:0 0 0 2px #8fd6f566,0 0 34px #8fd6f540}
+.two figure img{max-height:calc(100vh - 330px)}
+figcaption{margin-top:12px;text-align:center}figcaption small{display:block;color:var(--soft)}
+.say{margin-top:.8em;color:var(--soft);font-size:clamp(18px,1.6vw,24px)}
+/* 圖表 */
+.bars{display:grid;gap:8px;margin:1em 0;font-variant-numeric:tabular-nums}.bars div{display:grid;grid-template-columns:7em minmax(0,1fr);gap:14px;align-items:center;line-height:1.2}.bars span:first-child{text-align:right}.bars i{display:inline-block;height:1.05em;background:var(--y);vertical-align:middle;margin-right:10px;animation:grow .7s ease-out both;transform-origin:0 50%}.bars .top i{background:var(--x)}@keyframes grow{from{transform:scaleX(0)}}
+.list{width:100%;border-collapse:collapse;margin:.8em 0;font-size:clamp(19px,min(2.4vw,4.4vh),38px)}.list td{padding:.35em .4em;border-bottom:1px solid #ffffff33}.list td:last-child{color:var(--x);text-align:right}
+/* 題目 */
+.opts{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 34px;margin-top:1em;font-size:clamp(26px,3vw,42px)}.opts li{padding:.15em .3em;border-bottom:2px dashed #ffffff44}.opts b{color:var(--y);margin-right:.5em}.opts .ok{color:var(--x)}.opts .no{color:var(--red);text-decoration:line-through}
+.score{display:flex;gap:36px;font-size:30px;margin-bottom:.4em}.score .on{border-bottom:4px solid currentColor}
+/* 簡報 */
+#deck{position:absolute;inset:0;overflow:hidden;display:grid;place-items:center;border:0;padding:0;background:none}
+#deck>*{max-width:100%}#deck canvas,#deck img{max-width:100%;max-height:calc(100vh - 110px);display:block;box-shadow:0 0 0 2px #8fd6f566,0 0 34px #8fd6f540}
+.fit{position:absolute;left:50%;top:50%;translate:-50% -50%;transform-origin:50% 50%;background:#fff;color:#111;flex:none;max-width:none!important}
+.sheet{background:#fdfcf6;color:#22302b;padding:22px 30px;max-height:calc(100vh - 110px);overflow:auto;font-size:26px}.sheet table{border-collapse:collapse}.sheet td{border:1px solid #9aa;padding:6px 14px}.sheet tr:first-child td{font-weight:700;background:#e9efe6}
+.sheet.txt{white-space:pre-wrap;width:min(1100px,100%);font-size:34px;line-height:1.6}
+#drop{border:4px dashed var(--y);display:grid;place-content:center;text-align:center;gap:14px;cursor:pointer;min-height:50vh;font-size:34px}
+#ggb{position:absolute;inset:0}#ggbsay{position:absolute;left:12px;bottom:12px;background:#fbeb9c;color:#26313a;padding:10px 16px;font-size:28px;max-width:70%;z-index:3;box-shadow:1px 4px 7px #0b1f1766}#ggbsay code{display:block;font:700 24px Consolas,monospace}
+/* 作答 */
+.join{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:34px;align-items:start}.qr{background:#fff;padding:12px;aspect-ratio:1;color:#222}.qr svg{display:block;width:100%;height:100%}
+.cloud{position:relative;height:min(46vh,420px)}.cloud span{position:absolute;white-space:nowrap;line-height:1.1;font-weight:700}
+form.chalk{display:flex;flex-wrap:wrap;gap:12px;margin-top:1em}form.chalk input{flex:0 1 320px;background:var(--deep);border:2px solid var(--soft);padding:8px 14px;border-radius:4px;font-size:28px}form.chalk button{background:var(--ink);color:#19362e;border:0;border-radius:4px;padding:8px 24px;font-weight:700;cursor:pointer}
+/* 利歐 */
+#pet{position:absolute;right:16px;bottom:6px;width:200px;z-index:5;touch-action:none}body.wide #pet{width:108px}
+#leo{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer}#leo svg{display:block;width:100%;overflow:visible;filter:drop-shadow(12px 9px 5px #0d231c88)}#leo svg *{transform-box:view-box}
+#leo .bob{transform-origin:120px 226px;animation:bob 3s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-5px)}}
+#leo .tail{transform-origin:160px 196px;animation:wag .8s ease-in-out infinite alternate}@keyframes wag{from{transform:rotate(-8deg)}to{transform:rotate(14deg)}}
+#leo .lid{transform-origin:120px 99px;animation:blink 5.3s infinite}@keyframes blink{0%,95%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+#leo .head{transform-origin:120px 152px}#leo .eL{transform-origin:90px 66px}#leo .eR{transform-origin:156px 62px}#leo .paw{transform-origin:136px 182px}#leo .head,#leo .eL,#leo .eR,#leo .paw{transition:transform .22s ease-out}
+#leo .open,#leo .joy{display:none}#leo .open{transform-origin:120px 131px}
+#leo[data-s=talk] .open,#leo[data-s=cheer] .open{display:block}#leo[data-s=talk] .open{animation:say .3s steps(2) infinite alternate}@keyframes say{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
+#leo[data-s=listen] .head{transform:rotate(-15deg)}#leo[data-s=listen] .eR{transform:rotate(-14deg)}#leo[data-s=point] .paw{transform:rotate(84deg)}#leo[data-s=point] .head{transform:rotate(-6deg)}
+#leo[data-s=oops] .head{transform:translateY(8px) rotate(-6deg)}#leo[data-s=oops] .eL{transform:rotate(-30deg)}
+#leo[data-s=cheer] .lid{display:none}#leo[data-s=cheer] .joy{display:block}#leo[data-s=cheer] .tail{animation-duration:.2s}
+#lens{height:16px;width:62%;margin:-6px auto 0;border-radius:3px;background:linear-gradient(#3a332d,#191512);position:relative}#lens::after{content:"";position:absolute;left:18%;top:-3px;width:64%;height:5px;border-radius:50%;background:#dff6ff;box-shadow:0 0 14px 5px #8fd6f5aa}
+#bub{position:absolute;right:calc(100% + 4px);bottom:70px;width:max-content;max-width:min(520px,58vw);background:#fbeb9c;color:#26313a;padding:10px 16px;font-size:26px;line-height:1.4;box-shadow:1px 4px 7px #0b1f1766;overflow-wrap:anywhere}#bub.hear{background:#e8eee6;color:#4b5a53}
+#ear{text-align:center;font-size:18px;color:var(--soft);margin-top:4px;line-height:1.25}body.wide #ear{font-size:14px}
+#line{position:absolute;left:28px;bottom:26px;width:min(720px,60vw);z-index:6;background:var(--deep);border:0;border-bottom:3px solid var(--x);padding:10px 14px;font-size:30px;outline:0}
+/* 學生手機、老師後台 */
+body.page{overflow:auto;font-size:20px}body.page #room{display:none}
+#stu,#tea{max-width:560px;margin:auto;padding:22px 18px 60px;display:grid;gap:16px}#tea{max-width:1240px}
+#stu h2,#tea h2{font-size:28px;line-height:1.35}#stu button,#tea button{min-height:52px;border:2px solid var(--ink);background:none;border-radius:4px;padding:8px 16px;text-align:left;cursor:pointer;overflow-wrap:anywhere}#stu button[aria-pressed=true]{background:var(--x);color:#19362e;border-color:var(--x);font-weight:700}
+#stu .send,#tea .send{background:var(--ink)!important;color:#19362e!important;font-weight:700;text-align:center!important}#stu input,#stu textarea,#tea input{width:100%;font-size:24px;background:var(--deep);border:2px solid var(--soft);border-radius:4px;padding:10px 12px}#tea input{width:auto}
+#stu textarea{min-height:110px}#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}#tiles div{background:var(--deep);padding:8px 12px;border-radius:4px;overflow-wrap:anywhere}#tiles b{font-size:26px;margin-right:8px}
+.yes{color:var(--x)}.no{color:var(--red)}.scroll{overflow-x:auto}#tea table{border-collapse:collapse}#tea th,#tea td{padding:6px 12px;border-bottom:1px solid #ffffff33;text-align:left;vertical-align:top;min-width:4em;max-width:18em}
+@media(max-width:900px){#view{right:28px;bottom:150px}#pet{width:120px}.two,.join{grid-template-columns:minmax(0,1fr)}.opts{grid-template-columns:minmax(0,1fr)}}
+.sheet.fit{max-height:none;width:max-content;max-width:1500px!important}
+</style>
+</head>
+<body>
+<div id="room">
+<div id="now"></div><div id="clock" role="timer" hidden></div>
+<svg id="beam" aria-hidden="true"><defs><linearGradient id="lg" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#8fd6f5" stop-opacity=".5"/><stop offset="1" stop-color="#8fd6f5" stop-opacity=".03"/></linearGradient></defs><path fill="url(#lg)"/></svg>
+<main id="view" aria-live="polite"></main>
+<div id="pet"><div id="bub" role="status" hidden></div><button id="leo" data-s="idle" aria-label="利歐。點牠就開始聽你說話">
+<svg viewBox="0 0 240 250" aria-hidden="true" fill="none" stroke="#17384a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><g class="bob"><g class="tail"><path fill="#74b7d2" d="M158 201Q157 206 163 205Q168 204 174 203Q180 201 184 199Q188 196 192 192Q195 187 197 183Q198 178 199 173Q199 167 198 162Q198 158 193 154Q189 150 184 152Q179 154 179 159Q178 164 176 168Q175 173 170 176Q165 180 161 182Q157 184 158 190Q158 196 158 201Z"/></g>
+<path fill="#b4e6f1" d="M84 223Q79 222 79 217Q79 211 78 206Q77 201 78 195Q80 189 81 183Q82 178 83 173Q85 169 88 164Q92 159 95 156Q98 153 104 150Q109 148 115 147Q120 146 125 146Q130 146 135 147Q141 149 146 153Q150 156 153 161Q156 165 157 170Q159 175 161 180Q164 185 164 191Q165 196 165 201Q165 207 165 213Q164 219 160 221Q156 224 150 224Q145 225 139 225Q133 226 129 226Q124 226 118 227Q112 227 107 226Q101 226 96 225Q90 224 84 223Z"/>
+<path fill="#74b7d2" stroke="none" d="M130 155Q129 150 135 152Q141 155 145 158Q148 162 152 166Q156 170 158 175Q159 180 161 186Q162 191 161 196Q160 201 155 200Q149 199 146 196Q142 192 140 187Q137 182 134 177Q131 173 131 167Q130 161 130 155Z"/>
+<path fill="#b4e6f1" d="M155 225Q151 224 150 218Q149 213 152 207Q155 202 160 202Q165 202 170 204Q176 207 178 212Q179 218 176 222Q174 226 167 226Q160 226 155 225Z"/>
+<path fill="#b4e6f1" d="M91 172Q90 183 89 188Q89 193 89 199Q89 204 89 209Q89 214 90 220Q90 225 95 227Q99 228 104 228Q110 228 112 223Q113 218 114 213Q114 208 113 203Q113 198 113 192Q114 187 113 181L112 175"/><path d="M98 220Q98 224 98 227M105 220Q105 223 105 227"/>
+<g class="paw"><path fill="#b4e6f1" d="M147 174Q148 185 148 191Q149 197 149 203Q150 208 149 214Q148 219 145 224Q143 229 137 229Q131 229 128 225Q125 221 125 215Q124 210 124 204Q124 198 125 193Q125 188 126 182L127 176"/><path d="M133 220Q133 224 133 227M140 220Q140 224 140 227"/></g>
+<g class="head"><g class="eL"><path fill="#74b7d2" d="M80 72Q76 75 75 69Q73 63 71 58Q69 53 68 48Q66 43 64 37Q62 31 62 27Q62 22 66 20Q70 19 75 22Q80 26 84 29Q89 32 92 37Q96 41 100 45Q105 49 104 52Q103 55 99 58Q95 62 90 65Q84 68 80 72Z"/><path d="M81 62Q77 52 75 47Q73 42 72 38Q70 34 74 36Q78 38 82 42Q85 46 92 53"/></g><g class="eR"><path fill="#74b7d2" d="M147 53Q142 50 146 47Q150 43 153 39Q157 35 160 31Q164 27 169 24Q175 21 180 22Q185 23 187 26Q189 30 193 34Q197 38 200 43Q204 48 205 53Q207 57 202 60Q197 62 193 63Q188 64 183 67Q177 70 173 70Q168 70 164 66Q159 63 155 59Q152 56 147 53Z"/><path d="M170 22Q172 35 175 39Q178 44 182 49Q185 54 194 61"/></g>
+<path fill="#b4e6f1" d="M66 101Q65 95 66 91Q66 86 68 80Q70 74 72 69Q75 65 79 62Q83 58 87 56Q91 53 97 51Q103 50 109 48Q114 47 119 47Q124 48 130 48Q136 49 141 50Q146 50 151 53Q156 56 160 59Q165 62 168 66Q171 71 174 75Q176 80 176 86Q177 92 176 97Q176 102 176 108Q176 114 175 119Q173 124 170 129Q167 133 164 137Q161 141 155 144Q150 147 145 149Q140 151 135 152Q129 152 124 153Q119 153 114 152Q108 151 102 150Q97 150 92 147Q87 144 82 141Q78 138 75 133Q72 129 70 123Q68 118 68 112Q67 106 66 101Z"/>
+<path fill="#74b7d2" stroke="none" d="M136 55Q137 50 141 51Q146 51 151 53Q157 54 161 58Q166 62 168 67Q171 72 173 77Q175 82 175 87Q175 93 173 97Q171 102 166 104Q161 107 155 107Q150 107 145 105Q140 102 139 98Q138 93 137 88Q135 82 135 76Q134 71 135 65Q136 60 136 55Z"/>
+<path fill="#eefcff" stroke="none" d="M92 131Q91 127 92 121Q93 116 97 112Q100 107 106 106Q112 104 116 104Q121 103 127 103Q133 103 138 106Q143 109 147 113Q151 117 152 122Q153 126 152 131Q150 136 146 141Q142 146 137 148Q133 151 127 151Q121 151 115 150Q110 150 105 148Q100 145 97 141Q94 136 92 131ZM90 81Q88 80 90 79Q92 78 94 78Q96 78 98 79Q100 80 98 81Q96 82 94 82Q92 82 90 81ZM145 81Q143 80 145 79Q147 78 149 78Q151 78 153 79Q155 80 153 81Q151 82 149 82Q147 82 145 81Z"/>
+<path stroke="#e8837d" stroke-width="2.6" d="M72 116L77 124M79 115L84 123M160 123L165 115M167 123L172 115"/>
+<g class="lid" stroke="none" fill="#17384a"><path d="M91 96Q90 98 91 102Q92 106 96 106Q99 106 100 103Q101 100 100 96Q99 93 95 93Q92 94 91 96ZM145 96Q143 99 144 102Q145 105 148 105Q151 104 152 102Q153 100 152 97Q151 93 149 93Q146 93 145 96Z"/></g>
+<g class="joy" stroke-width="4"><path d="M86 102Q95 94 104 102M139 102Q148 94 157 102"/></g>
+<g class="open"><path fill="#e8837d" d="M110 136Q109 131 114 133Q119 134 124 133Q129 132 132 134Q134 136 131 141Q129 146 124 148Q119 149 115 145Q110 141 110 136Z"/></g>
+<path d="M121 119Q119 131 107 132M121 126Q127 132 135 131"/><path fill="#17384a" d="M112 115Q109 109 113 108Q118 107 123 107Q128 107 130 111Q133 116 129 119Q125 121 119 120Q114 120 112 115Z"/></g>
+<path stroke="#e8837d" stroke-width="7" d="M90 156Q99 160 105 162Q110 164 115 164Q121 164 126 163Q131 163 135 162Q140 161 150 156"/><path fill="#ffe9a3" stroke-width="2.5" d="M115 172Q115 169 119 167Q122 165 125 167Q127 169 127 172Q127 175 124 177Q120 178 118 176Q115 175 115 172Z"/></g></svg></button><div id="lens"></div><div id="ear"></div></div>
+<input id="line" hidden autocomplete="off" aria-label="打字跟利歐說">
+<input id="file" type="file" multiple hidden accept=".pdf,.pptx,.docx,.xlsx,.xls,.csv,.tsv,.txt,.md,image/*">
+</div>
+<section id="stu" hidden></section><section id="tea" hidden></section>
+<script src="units.js?v=1"></script><script src="extra.js?v=1"></script><script src="app.js?v=1"></script>
+</body></html>
