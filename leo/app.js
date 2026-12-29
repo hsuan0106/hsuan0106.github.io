@@ -159,13 +159,22 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms)),COL=[[47,107,178],[198,61,50],[
 async function ggbDo(c){if(/^SetValue/.test(c)){const m=c.match(/\((\w+),(.*)\)/);G.setValue(m[1],+m[2]);return true}if(/^ZoomIn/.test(c)){const a=c.slice(7,-1).split(',').map(Number);G.setCoordSystem(a[0],a[2],a[1],a[3]);return true}
   for(let k=0;k<25;k++)try{const r=G.evalCommandGetLabels(c);if(!r)return false;r.split(',').forEach((n,i)=>{const t=G.getObjectType(n);if(t==='point')G.setPointSize(n,6);else if(i===0&&!/numeric|text|boolean/.test(t)){const q=COL[made.length%5];G.setColor(n,...q);G.setLineThickness(n,7)}if(i===0)made.push(n)});return true}catch{await sleep(200)}return false}
 /* 老師自己示範的時候，也可以用說的或打字，叫利歐打一行 */
-function ggbLine(raw){let t=raw.replace(/[！-～]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/[−－]/g,'-').replace(/，/g,',').replace(/[⁰¹²³⁴-⁹]+/g,m=>'^'+[...m].map(c=>sup[c]).join(''))
+function ggbLine(raw){let t=raw.replace(/\*\*/g,'^').replace(/[！-～]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/[−－]/g,'-').replace(/，/g,',').replace(/[⁰¹²³⁴-⁹]+/g,m=>'^'+[...m].map(c=>sup[c]).join(''))
     .replace(/^\s*(請|幫我|你)*((打開|開)\s*GeoGebra\s*)?(畫出?|輸入|打)?\s*/i,'').replace(/(的)?(圖形|圖|直線|函數)$/,'').trim();
   if(/^拋物線$/.test(t))return'y=x^2';
   if(/等於|加|減|負|乘|除以|平方|立方|次方|根號|絕對值/.test(t)){const d=digits(t.replace(/\s|的/g,'').replace(/平方/g,'^2').replace(/立方/g,'^3')).replace(/(\d+)次方/g,'^$1').replace(/等於/g,'=').replace(/加上?/g,'+').replace(/減去?/g,'-').replace(/乘以?/g,'*').replace(/除以/g,'/').replace(/根號(\([^)]*\)|\w+)/g,(m,a)=>`sqrt(${a.replace(/^\(|\)$/g,'')})`).replace(/絕對值(\([^)]*\)|\w+)/g,(m,a)=>`abs(${a.replace(/^\(|\)$/g,'')})`);if(!/[\u4e00-\u9fff]/.test(d))t=d}
   if(/[\u4e00-\u9fff]/.test(t)||!t)return'';const low=t.toLowerCase().replace(/\s/g,'');
   if(/[xy]/.test(low)&&/^(?:[-+*/\d.xy^()=]|sqrt|abs|sin|cos)+$/.test(low)&&/[=^+*/\d(-]/.test(low))return low;
   return/^[A-Za-z]\w*\s*(:|=|\().+/.test(t)||/^\(\s*-?[\d.]+\s*,\s*-?[\d.]+\s*\)$/.test(t)?t:''}
+/* 從整句話裡抓出要畫的東西：式子（可以好幾個）、點，或常見的圖形 */
+const mathWords=raw=>digits(raw.replace(/[！-～]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/[−－]/g,'-').replace(/[⁰¹²³⁴-⁹]+/g,m=>'^'+[...m].map(c=>sup[c]).join('')).replace(/\*\*/g,'^').replace(/艾克斯|愛克斯/g,'x').replace(/\s*squared?/ig,'平方').replace(/[sS](?=\s*的?\s*(平方|\^2|二次方))/g,'x').replace(/[歪外](?=\s*等於)/g,'y').replace(/\s|的/g,'').replace(/平方/g,'^2').replace(/立方/g,'^3')).replace(/(\d+)次方/g,'^$1').replace(/等於/g,'=').replace(/加上?/g,'+').replace(/減去?/g,'-').replace(/乘以?/g,'*').replace(/除以/g,'/').replace(/根號(\([^)]*\)|\w+)/g,(m,a)=>`sqrt(${a.replace(/^\(|\)$/g,'')})`).toLowerCase();
+function drawList(raw){const one=ggbLine(raw);if(one)return[one];const t=flat(raw);if(/發問|問大家|問同學|問全班|選項|介紹/.test(t)||!/畫|圖|看|函數|方程式|直線/.test(t))return[];
+  const d=mathWords(raw),ok=e=>{const b=e.replace(/^[fgh]\(x\)=/,'');if(!/[xy]/.test(b)||!/[=^+*/\d-]/.test(b)||b.split('=').length>2)return false;try{b.split('=').forEach(calc);return true}catch{return false}};
+  const m=(d.match(/(?:[fgh]\(x\)=)?(?:sqrt|abs|sin|cos|[-+*/\d.xy^()=])+/g)||[]).filter(ok);if(m.length)return m.slice(0,5);if(!/畫/.test(t))return[];
+  const p=(d.match(/\(-?[\d.]+,-?[\d.]+\)/g)||[]);if(p.length)return p.slice(0,6);const n=+((d.match(/半徑(\d+\.?\d*)/)||[])[1]||3);
+  if(/圓/.test(t)&&!/圓周|圓心角|圓錐|圓柱/.test(t))return[`x^2+y^2=${n*n}`];if(/拋物線/.test(t))return['y=x^2'];if(/水平線/.test(t))return['y=2'];if(/鉛[直垂]線|垂直線/.test(t))return['x=3'];
+  const k=+((d.match(/正(\d+)邊形/)||[])[1]||(/正方形/.test(t)?4:/正三角形/.test(t)?3:0));if(k>2&&k<21)return['Polygon('+Array.from({length:k},(_,i)=>{const a=-Math.PI/2+Math.PI/k+i*2*Math.PI/k,f=v=>+v.toFixed(3);return`(${f(3*Math.cos(a))},${f(3*Math.sin(a))})`}).join()+')'];
+  if(/直角三角形/.test(t))return['Polygon((-2,-1),(2,-1),(-2,2))'];if(/三角形/.test(t))return['Polygon((-3,-1),(3,-1),(1,3))'];if(/長方形|矩形/.test(t))return['Polygon((-3,-1),(3,-1),(3,2),(-3,2))'];if(/平行四邊形/.test(t))return['Polygon((-3,-1),(2,-1),(3,2),(-2,2))'];if(/梯形/.test(t))return['Polygon((-3,-1),(3,-1),(1,2),(-2,2))'];if(/線段/.test(t))return['Segment((-3,-1),(3,2))'];if(/直線/.test(t))return['y=x+1'];return[]}
 /* 試用版不能開 GeoGebra，用這個簡單的方格紙代替：畫方程式和點 */
 let plots=[];
 function calc(src){let i=0;const s=src.replace(/\s/g,''),op=c=>s[i]===c&&++i;
@@ -176,17 +185,19 @@ function calc(src){let i=0;const s=src.replace(/\s/g,''),op=c=>s[i]===c&&++i;
   const sum=()=>{let a=mul();for(;;){const l=a;if(op('+')){const b=mul();a=(x,y)=>l(x,y)+b(x,y)}else if(op('-')){const b=mul();a=(x,y)=>l(x,y)-b(x,y)}else return a}};
   const f=sum();if(i<s.length)throw 0;return f}
 function plotAdd(c){const p=c.match(/^(?:([A-Z])\s*=\s*)?\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)$/);if(p){plots.push({p:[+p[2],+p[3]],t:(p[1]||'')+`(${p[2]}, ${p[3]})`});return true}
+  const g=c.match(/^(Polygon|Segment)\(((?:\(-?[\d.]+,-?[\d.]+\),?)+)\)$/);if(g){plots.push({g:[...g[2].matchAll(/\((-?[\d.]+),(-?[\d.]+)\)/g)].map(m=>[+m[1],+m[2]]),t:''});return true}
   try{const e=c.replace(/^[a-z]\w*(\(x\)=|:)/,'').split('=');if(e.length>2)return false;const a=calc(e.length>1?e[0]:'y'),b=calc(e.at(-1));plots.push({f:(x,y)=>a(x,y)-b(x,y),t:e.length>1?e.join(' = '):'y = '+e[0]});return true}catch{return false}}
 function plotDraw(){const V=$('view').firstElementChild;if(!V)return;const w=V.clientWidth,h=V.clientHeight,k=Math.min(w/18,h/11),X=x=>w/2+x*k,Y=y=>h/2-y*k,xm=w/2/k,ym=h/2/k,C=['#2f6bb2','#c63d32','#2a8556','#b8760f','#7850aa'];let g='',c='';
   for(let n=Math.ceil(-xm);n<=xm;n++)g+=`<line x1="${X(n)}" y1="0" x2="${X(n)}" y2="${h}" stroke="${n?'#d5dcd8':'#26313a'}"/>`+(n&&n%2===0?`<text x="${X(n)}" y="${Y(0)+18}" text-anchor="middle">${String(n).replace('-','−')}</text>`:'');for(let n=Math.ceil(-ym);n<=ym;n++)g+=`<line x1="0" y1="${Y(n)}" x2="${w}" y2="${Y(n)}" stroke="${n?'#d5dcd8':'#26313a'}"/>`+(n&&n%2===0?`<text x="${X(0)-8}" y="${Y(n)+5}" text-anchor="end">${String(n).replace('-','−')}</text>`:'');
   plots.forEach((o,q)=>{const col=C[q%5];if(o.p){c+=`<circle cx="${X(o.p[0])}" cy="${Y(o.p[1])}" r="7" fill="${col}"/>`;return}
+    if(o.g){c+=`<path d="M${o.g.map(p=>X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('L')}Z" fill="${col}" fill-opacity=".15" stroke="${col}" stroke-width="4" stroke-linejoin="round"/>`;return}
     /* 一格一格看正負號有沒有變，把變號的地方連起來 */
     const N=240,M=Math.round(N*ym/xm),sx=2*xm/N,sy=2*ym/M,F=[];for(let a=0;a<=N;a++){F[a]=[];for(let b=0;b<=M;b++)F[a][b]=o.f(-xm+a*sx+1e-7,-ym+b*sy+1e-7)}let d='';
     for(let a=0;a<N;a++)for(let b=0;b<M;b++){const v=[F[a][b],F[a+1][b],F[a+1][b+1],F[a][b+1]];if(!v.every(isFinite)||Math.max(...v.map(Math.abs))>1e3)continue;const P=[[a,b],[a+1,b],[a+1,b+1],[a,b+1]],z=[];for(let e=0;e<4;e++){const m=v[e],n=v[(e+1)%4];if(m<0!==n<0){const t=m/(m-n),A=P[e],B=P[(e+1)%4];z.push([X(-xm+(A[0]+(B[0]-A[0])*t)*sx),Y(-ym+(A[1]+(B[1]-A[1])*t)*sy)])}}for(let e=0;e+1<z.length;e+=2)d+=`M${z[e][0].toFixed(1)} ${z[e][1].toFixed(1)}L${z[e+1][0].toFixed(1)} ${z[e+1][1].toFixed(1)}`}
     c+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round"/>`});
   V.style.background='#fdfcf6';V.innerHTML=`<svg width="${w}" height="${h}" style="display:block" font-size="15" fill="#4b5a53" role="img" aria-label="坐標平面">${g}${c}</svg>`;V.append(el('div',{style:'position:absolute;left:14px;top:10px;font-size:26px;line-height:1.35'},plots.map((o,q)=>el('div',{text:o.t.replace(/\^2/g,'²').replace(/\^3/g,'³').replace(/-/g,'−'),style:'color:'+C[q%5]}))))}
 /* 還沒開 GeoGebra 就先開，再畫 */
-async function ggbDraw(c){if(mode!=='ggb')await ggb(U,true);await ggbRun(c)}
+async function ggbDraw(L){if(mode!=='ggb')await ggb(U,true);for(const c of L)await ggbRun(c)}
 async function ggbRun(c){if(!G&&!ART||mode!=='ggb')return;let ok;if(ART){ok=plotAdd(c);if(ok)plotDraw()}else ok=await ggbDo(c);const b=$('ggbsay');$('bub').hidden=true;if(b){b.hidden=false;b.replaceChildren(el('code',{text:c}),ok?'好了。':ART?'試用版畫不出這個，公開網頁版可以。':'GeoGebra 看不懂這行，檢查一下。');clearTimeout(ggbRun.t);ggbRun.t=setTimeout(()=>{if(!gs.length)b.hidden=true},6000)}act(ok?'cheer':'oops')}
 async function ggbStep(){if(gBusy||!G||mode!=='ggb')return;if(!gs.length)return say('現在是你示範。要我來，就說「你示範」。','talk');if(gi>=gs.length){say('做完了。點可以拖拖看，左邊的指令也可以改。','cheer');return}gBusy=true;const[c,t]=gs[gi++],b=$('ggbsay');
   for(let i=1;i<=c.length&&mode==='ggb';i+=c.length>24?3:1){b.replaceChildren(el('code',{text:c.slice(0,i)+(i<c.length?'|':'')}));await sleep(45)}
@@ -312,7 +323,7 @@ function help(){show('help',proj(el('h2',{text:'可以跟利歐說'}),el('ul',{c
 /* 回傳要做的事；peek 只看聽不聽得懂 */
 function route(raw,peek){const t=flat(raw).replace(NAME,''),d=digits(t),c=t.replace(OPEN,'');let m;const u=()=>findUnit(raw);
   if(!t)return null;
-  {const l=ggbLine(raw);if(l&&(mode==='ggb'||/畫/.test(t)||mode!=='game'&&(/[xy]/.test(l)||/^[A-Z]\w*\s*(=\s*)?\(/.test(l))))return()=>ggbDraw(l)}
+  if(want!=='ask'){const l=drawList(raw);if(l.length&&(mode==='ggb'||/畫/.test(t)||mode!=='game'&&(/[xy]/.test(l[0])||/^[A-Z]\w*\s*(=\s*)?\(/.test(l[0]))))return()=>ggbDraw(l)}
   if(mode==='ggb'){if(/擦掉|清空|清除|重來/.test(t))return()=>{plots=[];if(ART)plotDraw();if(G){G.newConstruction();made=[]}say('擦掉了。')}}
   if(/geogebra/i.test(t)&&(/(讓|給|換)?我(自己|來)*(示範|操作|畫)|自己|空白/.test(t)||/開/.test(t)&&!/示範|指令|畫|操作/.test(t))){const x=u();return()=>ggb(x||U,true)}
   if(want==='ask'&&!peek){want='';return()=>live({t:raw,o:null})}
@@ -395,6 +406,8 @@ function teacher(){document.body.classList.add('page');const B=$('tea');B.hidden
     $('net').textContent=r.err?'　連線中斷，重試中':'';if(!r.err){kept('leoKey',key);draw(r)}setTimeout(loop,3000)}
   LIVE?key?loop():form():form('要從網站打開才看得到。')}
 
+/* 網站更新後，瀏覽器可能還留著舊的頁面：開啟時看一下有沒有新版，有就換過去 */
+if(!ART&&location.protocol==='https:'){const mine=+(document.querySelector('script[src*="app.js?v="]')?.src.match(/v=(\d+)/)||[])[1]||0;if(mine)fetch(location.pathname+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(h=>{const n=+(h.match(/app\.js\?v=(\d+)/)||[])[1]||0;if(n>mine&&kept('leoVer')!==n){kept('leoVer',n);location.replace(location.pathname+'?v='+n+HASH)}}).catch(()=>{})}
 if(STU)student();else if(TEA)teacher();else{now();home();if(store('mic')&&SR)hear();ears();if(SR&&store('mic')&&navigator.userActivation&&!navigator.userActivation.hasBeenActive){mute=true;ears()}}
 window.LEO={run,heard,S,L,get mode(){return mode},get U(){return U},get game(){return game},get pages(){return pages},findUnit,route,take,get last(){return lastSay},get G(){return G},get awake(){return awake}};
 }
