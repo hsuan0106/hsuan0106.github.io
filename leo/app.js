@@ -33,7 +33,13 @@ const zh=()=>{const k=v=>(/TW/i.test(v.lang)?4:/CN/i.test(v.lang)?1:0)+(/natural
 const sup={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁻':'負','ⁿ':'n','ᵐ':'m'};
 const spoken=s=>s.replace(/[⁰¹²³⁴-⁹⁻ⁿᵐ]+/g,m=>{const t=[...m].map(c=>sup[c]||'').join('');return t==='2'?'平方':t+'次方'}).replace(/(\d+)\s*\/\s*(\d+)/g,'$2分之$1').replace(/(\d|\)|[a-z])\s*−/g,'$1減').replace(/−/g,'負').replace(/＋/g,'加').replace(/＝/g,'等於').replace(/×/g,'乘').replace(/÷/g,'除以').replace(/√/g,'根號').replace(/＞/g,'大於').replace(/＜/g,'小於').replace(/≥/g,'大於等於').replace(/≤/g,'小於等於').replace(/∠/g,'角').replace(/°/g,'度').replace(/[｜|]/g,'').replace(/\(\s*([^(),]+),\s*([^(),]+)\)/g,'$1，$2').replace(/[「」《》]/g,'');
 function stopTalk(){hush++;talking=false;waiting='';window.speechSynthesis?.cancel();tts?.stop?.()}
-function say(t,mood='talk',read=t){lastSay=read;const b=$('bub');b.className='';b.textContent=t;b.hidden=false;clearTimeout(hideT);hideT=setTimeout(()=>b.hidden=true,Math.max(5000,t.length*260));act(mood);if(S.voice&&!STU)speak(read);ears()}
+/* 利歐說的話放在最下面，像字幕一樣一次一句，不蓋到黑板 */
+let lines=[],li=0,capT=0;
+function line(k){clearTimeout(capT);clearTimeout(hideT);if(k>=lines.length)return;li=k;const b=$('bub'),t=lines[k];b.textContent=t;const ms=Math.max(2600,t.length*300);if(k<lines.length-1)capT=setTimeout(()=>line(k+1),ms*(S.voice?2:1));else hideT=setTimeout(()=>b.hidden=true,ms+3500)}
+function caption(t){lines=t.match(/[^。！？!?]+[。！？!?]*/g)||[t];$('bub').className='cap';$('bub').hidden=false;line(0)}
+const fit=b=>{let f=26;b.style.fontSize=f+'px';while(f>13&&(b.scrollHeight>b.clientHeight+1||b.scrollWidth>b.clientWidth+1))b.style.fontSize=--f+'px'};
+new MutationObserver(m=>new Set(m.map(x=>x.target.closest?.('#bub,#ggbsay')).filter(Boolean)).forEach(b=>b.hidden||fit(b))).observe($('room'),{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
+function say(t,mood='talk',read=t){lastSay=read;caption(t);act(mood);if(S.voice&&!STU)speak(read);ears()}
 function rest(id){if(hush!==id)return;talking=false;if(after){awake=Date.now()+after;after=0}act(Date.now()<awake?'listen':'idle');ears()}
 function speak(read,plan=best){const id=++hush,parts=spoken(read).match(/[^。！？!?]+[。！？!?]*/g)||[];if(!parts.length)return;talking=true;clearTimeout(speak.g);clearTimeout(speak.w);
   if(tts){speak.g=setTimeout(()=>rest(id),4000+read.length*450);tts.speak(parts.join('')).catch(()=>{}).finally(()=>setTimeout(()=>rest(id),350));return}
@@ -42,7 +48,7 @@ function speak(read,plan=best){const id=++hush,parts=spoken(read).match(/[^。�
   const v=[()=>zh().find(v=>v.name===S.vname)||zh()[0],()=>zh().find(v=>v.localService&&!/online/i.test(v.name)),()=>null][plan]();let begun=false,over=false;
   const again=()=>{if(hush!==id||over)return;over=true;plan<2?speak(read,plan+1):rest(id)};speak.g=setTimeout(()=>rest(id),4000+read.length*450);
   held=parts.map((p,k)=>{const u=new SpeechSynthesisUtterance(p);u.lang=v?v.lang:'zh-TW';if(v)u.voice=v;u.rate=S.rate;u.volume=S.loud;if(!plan)u.pitch=/[？?]/.test(p)?1.12:1.05;
-    u.onstart=()=>{if(hush===id){begun=true;best=plan;clearTimeout(speak.w);if(!/cheer|oops/.test($('leo').dataset.s)){clearTimeout(mood);$('leo').dataset.s='talk'}}};
+    u.onstart=()=>{if(hush===id){if(parts.length===lines.length)line(k);begun=true;best=plan;clearTimeout(speak.w);if(!/cheer|oops/.test($('leo').dataset.s)){clearTimeout(mood);$('leo').dataset.s='talk'}}};
     u.onend=()=>{if(k===parts.length-1)begun?setTimeout(()=>rest(id),350):again()};u.onerror=e=>{if(!/cancel|interrupt/.test(e.error||''))begun?k===parts.length-1&&rest(id):again()};return u});
   const go=()=>{if(hush!==id)return;held.forEach(u=>speechSynthesis.speak(u));speechSynthesis.resume?.();speak.w=setTimeout(()=>{if(!begun)again()},3000)};
   if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,150)}else go()}
@@ -55,7 +61,7 @@ function ears(){$('ear').textContent=earBad||(!SR?'打字跟我說':!rec?'點我
 setInterval(()=>{if(!STU&&!TEA){ears();if(!talking&&/listen|idle/.test($('leo').dataset.s))$('leo').dataset.s=rec&&Date.now()<awake?'listen':'idle'}},900);
 function hear(){if(rec||!SR)return;const r=new SR;r.lang='zh-TW';r.continuous=true;r.interimResults=true;r.maxAlternatives=4;let dead=false;earBad='';
   r.onresult=e=>{let part='';for(let k=e.resultIndex;k<e.results.length;k++){const q=e.results[k];if(!q.isFinal){part+=q[0].transcript;continue}heard([...Array(q.length).keys()].map(n=>q[n].transcript.trim()).filter(Boolean))}
-    if(part&&!talking&&(Date.now()<awake||NAME.test(part))){$('bub').className='hear';$('bub').textContent=part+'…';$('bub').hidden=false;clearTimeout(hideT);hideT=setTimeout(()=>$('bub').hidden=true,4000);if(Date.now()<awake)awake=Math.max(awake,Date.now()+4000)}};
+    if(part&&!talking&&(Date.now()<awake||NAME.test(part))){$('bub').className='cap hear';$('bub').textContent=part+'…';$('bub').hidden=false;clearTimeout(capT);clearTimeout(hideT);hideT=setTimeout(()=>$('bub').hidden=true,4000);if(Date.now()<awake)awake=Math.max(awake,Date.now()+4000)}};
   r.onerror=e=>{const m={'not-allowed':ART?'請按「允許」，再點我一下':'麥克風沒開，按網址列左邊允許','service-not-allowed':'這個瀏覽器不能聽，請用 Edge','audio-capture':'找不到麥克風','network':'聽你說話要有網路'}[e.error];if(m){earBad=m;if(e.error!=='network')dead=true}};
   r.onend=()=>{if(rec!==r)return;if(dead){rec=null;ears();return}setTimeout(()=>{if(rec===r&&!document.hidden)try{r.start()}catch{}},250)};
   try{r.start();rec=r;store('mic',1)}catch{}ears()}
@@ -142,9 +148,9 @@ const offline=()=>{if(mode!=='chart')return;$('view').firstElementChild.replaceC
 
 /* ===== 真正的 GeoGebra ===== */
 let G=null,gMine=false,gi=0,gs=[],gBusy=false,gBox=null,made=[];
-const ggbOff=()=>{gs=[]};
-async function ggb(u=U,mine=false){if(!u&&!mine)return askUnit();if(u)setU(u);else now();const say1=el('div',{id:'ggbsay'}),box=el('section',{class:'proj plain',style:'padding:0;overflow:hidden'},gBox||=el('div',{id:'ggb'}),say1);show('ggb',box,true);gs=mine?[]:u.g;gi=0;const job=gs;
-  if(ART&&mine)return box.replaceChildren(el('h2',{text:'這一版不能開 GeoGebra'})),box.style.padding='',say('這一版不能開 GeoGebra，要用公開網頁版。','oops');
+const ggbOff=()=>{gs=[];$('ggbsay').hidden=true};
+async function ggb(u=U,mine=false){if(!u&&!mine)return askUnit();if(u)setU(u);else now();const say1=$('ggbsay'),box=el('section',{class:'proj plain',style:'padding:0;overflow:hidden'},gBox||=el('div',{id:'ggb'}));show('ggb',box,true);say1.hidden=false;gs=mine?[]:u.g;gi=0;const job=gs;
+  if(ART)say1.hidden=true;if(ART&&mine)return box.replaceChildren(el('h2',{text:'這一版不能開 GeoGebra'})),box.style.padding='',say('這一版不能開 GeoGebra，要用公開網頁版。','oops');
   if(ART){box.replaceChildren(el('h2',{text:'用 GeoGebra 打這幾行'}),el('ul',{class:'pts'},u.g.map(([c,t])=>el('li',{},el('code',{text:c}),'　',el('small',{class:'soft',text:t})))));box.style.padding='';say('這一版不能開 GeoGebra，我把指令寫給你。公開網頁版可以直接畫。','talk');return}
   say1.textContent='正在打開 GeoGebra…';try{if(!G){await lib(LIBS.ggb);G=await new Promise((r,j)=>{setTimeout(()=>j(Error('slow')),30000);new GGBApplet({appName:'classic',width:box.clientWidth,height:box.clientHeight,showToolBar:true,showAlgebraInput:true,showMenuBar:false,language:'zh_TW',errorDialogsActive:false,enableUndoRedo:true,showResetIcon:false,useBrowserForJS:true,showKeyboardOnFocus:false,...(window.LEO_GGB||{}),appletOnLoad:r},true).inject('ggb')})}
     if(mode!=='ggb'||gs!==job)return;G.setSize(box.clientWidth,box.clientHeight);const keep=mine&&gMine;gMine=mine;if(!keep){G.newConstruction();made=[];await sleep(300);const w=box.clientWidth*.62,h=box.clientHeight;const k=Math.min(w/16,h/12);G.setCoordSystem(-w/2/k,w/2/k,-h/2/k,h/2/k)}if(mine){say1.hidden=true;return say('打開了，換你示範。','cheer')}ggbStep()}
@@ -154,7 +160,7 @@ async function ggbDo(c){if(/^SetValue/.test(c)){const m=c.match(/\((\w+),(.*)\)/
   for(let k=0;k<25;k++)try{const r=G.evalCommandGetLabels(c);if(!r)return false;r.split(',').forEach((n,i)=>{const t=G.getObjectType(n);if(t==='point')G.setPointSize(n,6);else if(i===0&&!/numeric|text|boolean/.test(t)){const q=COL[made.length%5];G.setColor(n,...q);G.setLineThickness(n,7)}if(i===0)made.push(n)});return true}catch{await sleep(200)}return false}
 /* 老師自己示範的時候，也可以用說的或打字，叫利歐打一行 */
 function ggbLine(raw){let t=raw.replace(/[！-～]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/[−－]/g,'-').replace(/，/g,',').replace(/^\s*(請|幫我|你)*(畫出?|輸入|打)?\s*/,'').replace(/(的)?(圖形|直線)$/,'').trim();if(/等於|加|減|負|乘/.test(t)){const d=digits(t).replace(/等於/g,'=').replace(/加/g,'+').replace(/減/g,'-').replace(/乘以?/g,'*').replace(/\s/g,'').toLowerCase();if(/^[-+*\/\d.xy=]+$/.test(d))t=d}if(/^[-+*\/\d.xyXY= ]+$/.test(t))t=t.toLowerCase();return!/[\u4e00-\u9fff]/.test(t)&&/[=(]/.test(t)?t:''}
-async function ggbRun(c){if(!G)return;const ok=await ggbDo(c),b=$('ggbsay');if(b){b.hidden=false;b.replaceChildren(el('code',{text:c}),ok?'好了。':'GeoGebra 看不懂這行，檢查一下。');clearTimeout(ggbRun.t);ggbRun.t=setTimeout(()=>{if(!gs.length)b.hidden=true},6000)}act(ok?'cheer':'oops')}
+async function ggbRun(c){if(!G)return;const ok=await ggbDo(c),b=$('ggbsay');$('bub').hidden=true;if(b){b.hidden=false;b.replaceChildren(el('code',{text:c}),ok?'好了。':'GeoGebra 看不懂這行，檢查一下。');clearTimeout(ggbRun.t);ggbRun.t=setTimeout(()=>{if(!gs.length)b.hidden=true},6000)}act(ok?'cheer':'oops')}
 async function ggbStep(){if(gBusy||!G||mode!=='ggb')return;if(!gs.length)return say('現在是你示範。要我來，就說「你示範」。','talk');if(gi>=gs.length){say('做完了。點可以拖拖看，左邊的指令也可以改。','cheer');return}gBusy=true;const[c,t]=gs[gi++],b=$('ggbsay');
   for(let i=1;i<=c.length&&mode==='ggb';i+=c.length>24?3:1){b.replaceChildren(el('code',{text:c.slice(0,i)+(i<c.length?'|':'')}));await sleep(45)}
   const ok=/^ZoomIn/.test(c)?(b.replaceChildren(t),await ggbDo(c)):(await ggbDo(c));if(b&&!/^ZoomIn/.test(c))b.replaceChildren(el('code',{text:c}),ok?t:'這行沒有成功。');gBusy=false;
