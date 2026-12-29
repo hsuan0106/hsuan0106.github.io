@@ -35,7 +35,7 @@ nav button[aria-current=true]{background:var(--ink);color:#4a2d15;font-weight:70
 main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(16px,3vw,48px);align-items:center;max-width:1320px;margin:auto;padding:16px max(16px,2vw)}
 #board{height:calc(100vh - 250px);min-height:400px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;font-size:clamp(20px,2.05vw,28px);line-height:1.45;padding:4px 6px;scrollbar-color:#ffffff55 transparent}
 #board>:first-child{margin-top:auto}#board>:last-child{margin-bottom:auto}
-.sys{display:grid;grid-template-columns:18px auto;gap:10px;width:fit-content;align-items:stretch;line-height:1.55}.sys svg{width:18px;height:100%;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round}.sys.big{font-size:1.45em}.sys em,.ln em,.col em{font-style:normal;color:var(--soft);font-size:.72em;margin-left:.8em;white-space:nowrap}
+.sys{display:grid;grid-template-columns:18px auto;gap:10px;width:fit-content;align-items:stretch;line-height:1.55}.sys svg{width:18px;height:0;min-height:100%;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round}.sys.big{font-size:1.45em}.sys em,.ln em,.col em{font-style:normal;color:var(--soft);font-size:.72em;margin-left:.8em;white-space:nowrap}
 .sys>div>div{white-space:nowrap}
 #work{display:grid;gap:8px}.ln,.col,.tip{animation:show .35s both}.box{border:2px solid var(--x);border-radius:4px;padding:0 .3em}
 .col{display:grid;grid-template-columns:repeat(5,auto) auto;gap:2px 10px;width:fit-content;text-align:right;margin-left:1em;font-size:1.1em;align-items:center}.col hr{grid-column:1/-1;width:100%;border:0;border-top:3px solid var(--ink);margin:2px 0}.col em{text-align:left}.col .op{min-width:1.6em;white-space:nowrap}
@@ -294,12 +294,12 @@ const ICON={rice:'<path d="M20 4Q26 4 36 27Q38 35 30 36H10Q2 35 4 27Q14 4 20 4Z"
 const icon=(k,off)=>`<svg class="ic${off?' off':''}" viewBox="0 0 40 40" aria-hidden="true" stroke="#26313a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${ICON[k]}${off?'<path d="M3 37L37 3" stroke="#d2382b" stroke-width="4"/>':''}</svg>`;
 function shopHTML(){const q=shops[S.i[0]],E=sysOf(q.e),k=mix||{m:1,n:1},M=[k.m,k.n],C=E.map((v,j)=>[v.a.n*M[j],v.b.n*M[j],v.c.n*M[j]]),cx=cut?Math.min(C[0][0],C[1][0]):0,cy=cut?Math.min(C[0][1],C[1][1]):0;
   const rec=C.map((v,j)=>`<div class="rec"><h3>收據${NO[j]}${M[j]>1?`　買 ${M[j]} 次`:''}</h3><div>${Array.from({length:v[0]},(_,a)=>icon(q.a[1],a<cx)).join('')}</div><div>${Array.from({length:v[1]},(_,a)=>icon(q.b[1],a<cy)).join('')}</div><p>${q.a[0]} ${v[0]}、${q.b[0]} ${v[1]}<b>共 ${v[2]} 元</b></p></div>`).join('');
-  let tip='';if(cut){const A=C[0][0]-cx,B=C[0][1]-cy,c=C[1][0]-cx,d=C[1][1]-cy,_=0;
+  let tip='';if(cut&&!shown&&!step){const A=C[0][0]-cx,B=C[0][1]-cy,c=C[1][0]-cx,d=C[1][1]-cy,_=0;
     if((A||B)&&(c||d))tip='一樣的劃掉以後，兩張都還有剩，比不出來。試試看把其中一張多買幾次。';else if(A&&B||c&&d)tip='剩下的還有兩種東西，算不出一個多少錢。';else if(A||B||c||d){const[n,w,dd]=A||B?[A||B,A?q.a:q.b,C[0][2]-C[1][2]]:[c||d,c?q.a:q.b,C[1][2]-C[0][2]];tip=`只差 <b>${n} ${w[2]}${w[0]}</b>，價錢差 <b>${Math.abs(dd)} 元</b>。所以 1 ${w[2]}${w[0]}是多少元？`}else tip='兩張完全一樣。'}
-  return`<div class="recs">${rec}</div>${tip?`<div class="tip">${tip}</div>`:''}${asEq||shown?`<div class="tip">設${q.a[0]} 1 ${q.a[2]} <span class="cx">x</span> 元，${q.b[0]} 1 ${q.b[2]} <span class="cy">y</span> 元</div>`+sysHTML(q.e):''}`}
+  return`${shown||step?'':`<div class="recs">${rec}</div>`}${tip?`<div class="tip">${tip}</div>`:''}${asEq||shown||step?`<div class="tip">設${q.a[0]} 1 ${q.a[2]} <span class="cx">x</span> 元，${q.b[0]} 1 ${q.b[2]} <span class="cy">y</span> 元</div>`+sysHTML(q.e,shown||step):''}`}
 function draw(){const t=S.tab,i=S.i[t],e=curE();let h='';
   if(STU){B.innerHTML='';return}
-  if(t===0)h=shopHTML();
+  if(t===0){const a=allSteps(),n=shown?a.length:step;h=shopHTML()+(n?`<div id="work">${a.slice(0,n).join('')}</div>`:'')}
   else if(t===1){const q=chks[i],x=rat(q.p[0]),y=rat(q.p[1]);h=sysHTML(e,1);if(shown)h+=sysOf(e).map((E,k)=>ln(`${NO[k]} ${test(E,x,y)}`)).join('')}
   else if(t===4&&S.lock){const L=S.lock,l=L.log[L.log.length-1],lamp=k=>`<i class="lamp ${l&&l.ok[k]?'on':''}">${NO[k]}</i>`;
     h=`<div class="lock ${L.open?'open':''}"><svg viewBox="0 0 120 110" aria-hidden="true"><path class="hook" d="M32 56V36Q32 10 60 10Q88 10 88 36V56" fill="none" stroke="#c9d6cb" stroke-width="12"/><rect x="16" y="52" width="88" height="54" rx="8" fill="#e0a83a" stroke="#4a2d15" stroke-width="3"/><circle cx="60" cy="74" r="8" fill="#4a2d15"/><path d="M60 76V92" stroke="#4a2d15" stroke-width="7"/></svg><div>${lamp(0)}${lamp(1)}</div></div>`+sysHTML(e,1)+`<div class="log">${L.log.slice(-6).map(g=>`<span class="${g.team?'cy':'cx'}">${g.team?'藍':'黃'} (${pretty(g.p)}) ${g.ok[0]?'①亮':'①不亮'}・${g.ok[1]?'②亮':'②不亮'}</span>`).join('')}</div>`}
@@ -470,7 +470,7 @@ function stopMic(){ear=false;const r=rec;rec=null;try{r&&r.abort()}catch{}mic()}
 const SND={};for(const g of 'an安岸按俺案氨庵菴暗銨鞍諳鵪黯 ba八巴叭扒吧把拔爸芭疤捌笆跋靶罷霸壩灞 bu卜不布佈步怖哺捕埠部補鈽誧 cen丞成臣呈岑忱沉辰承城疢乘宸涔秤晨逞陳曾琛程趁誠塵稱層撐澄瞋橙瞠諶騁懲櫬襯讖 cu出怵杵初促畜芻除粗絀處楮楚褚廚醋鋤儲歜簇黜礎蹙雛櫥躇蹴觸齣矗 da大打怛答搭達靼瘩褡韃 dai歹代呆岱待怠殆玳迨帶袋貸逮戴黛 dao刀叨到倒島悼盜搗道裯稻導蹈燾禱 den登等凳嶝鄧燈瞪磴蹬 di氐地低弟狄底抵邸帝柢牴迪娣砥笛第荻堤棣詆隄蒂嘀嫡滴滌遞敵締諦鏑 er二儿而耳兒洱貳爾餌邇 fan凡反氾犯帆汎泛返范梵販釩番飯煩墦幡樊範蕃繁繙翻藩礬 fang方仿坊妨防房放枋肪芳倣紡舫訪 fen丰分份吩汾奉忿氛芬封風俸峰粉紛烽逢棻焚馮楓蜂瘋鳳墳憤鋒奮諷糞縫豐 ji几己及乩伋吉肌即圾妓岌忌技汲季芰亟急既洎紀計唧姬屐疾級脊記飢基寄寂悸祭嵇幾戟棘犄集勣嫉戢極楫畸跡麂暨箕際嘰畿瘠稽稷緝冀劑機激璣積輯髻擊擠濟磯績薊覬薺蹟雞鯽譏籍繼饑躋霽羈驥 jia加甲伽夾佳架胛迦家浹痂假戛莢袈傢嫁葭賈鉀嘉價稼駕豭頰 jian件囝奸尖見肩姦建柬兼荐健剪堅揀湔減菅間毽煎筧腱僭漸監箋儉劍澗箭緘賤踐撿縑諫餞檢艱鍵檻濺瞼簡薦鵑繭艦殲鑑鑒鹼韉 jiu九久臼灸玖究咎疚糾柩赳韭酒救啾就廄揪舅鳩舊 ju句巨局車具居拒拘沮狙侷炬苣倨俱桔疽矩砠掬莒菊距鉅聚跼劇踞駒據橘鋸屨舉遽鞠颶齟懼 li力立吏利李里例戾俐俚哩娌栗浬狸荔唳梨犁理琍笠粒莉喱痢慄溧蜊裡漓蒞貍厲璃鋰黎曆歷澧罹勵隸癘禮釐離鯉壢瀝麗礪礫醴儷蠣蠡酈欐邐靂籬驪 lian廿年帘念拈涊唸捻連廉楝煉奩漣憐撚碾練蓮輦濂斂殮聯臉鍊黏攆簾鏈瀲鐮鰱戀 liang良兩亮倆娘梁涼晾量粱樑諒輛糧魎孃釀 lin令另佞伶吝拎林泠昤玲苓凌您淋羚翎聆蛉陵琳菱賃鈴零寧綾領凜蔆鄰凝懍燐璘遴霖鴒嚀嶺擰濘獰磷臨檸轔藺齡櫺鱗麟靈躪 liu六牛妞忸扭柳流琉留紐硫鈕溜榴遛劉瘤瀏霤餾 miao妙杪眇秒苗描渺瞄廟緲藐邈 qi七乞企圻岐杞汽迄其奇妻歧泣祁契柒砌祈祇氣耆訖豈起崎悽戚啟棄淇淒畦期棲棋欺琪琦萋祺旗漆綺齊慼槭器憩磧錡蹊臍騎麒鰭 qu去曲劬取屈區娶蛆渠蛐嶇趣璩趨瞿軀麴驅衢齲 ru入如汝乳茹辱儒褥嚅孺濡蠕 san三山汕刪杉姍疝芟柵珊舢衫扇訕閃陝傘散善跚煽潸擅膳禪糝縿繕羶贍鱔 sang上尚晌桑商喪傷嗓裳殤賞觴 si十士尸巳氏世仕司史四失市矢石示寺式死伺似私豕事侍使兕始姒泗祀虱俟室屎屍思恃拭拾施是柿食師時舐耜逝斯絲視勢嗜嗣塒弒溼獅筮肆試詩軾飼飾實蝕誓嘶奭廝撕蝨適駟駛噬濕螫識釋鷥 sou手守收受狩首叟售授搜嗾嗽壽綬蒐瘦艘擻餿獸藪颼 su夙戍抒束叔俗述恕書梳殊素倏孰宿庶淑疏術速暑甦粟肅舒菽訴酥黍嗉塑溯署蜀鼠塾墅漱數樞熟蔬豎樹穌輸曙橾簌薯藷蘇屬贖囌 suan拴閂栓涮痠算蒜酸 ti剃剔悌涕屜惕梯逖啼提替緹踢銻蹄嚏題體 wei未危位尾味委威洧為畏胃韋娓桅偽偉偎唯尉帷惟喂圍幃渭猥萎逶微煨痿葦違維慰緯蔚衛諉謂濰薇褽闈餵鮪魏巍 wu兀五勿午毋戊伍圬汙污吾吳巫於武物侮屋唔悟捂烏務晤梧無嗚塢蜈寤舞誣誤嫵憮蕪鎢霧騖鵡鼯 xi夕兮汐西吸希系昔析矽係洗唏奚席息徙悉惜晞淅烯細習喜晰犀稀翕媳溪僖熙熄蓆蜥隙嘻嬉潟膝歙熹羲錫戲檄禧蟋谿璽繫譆曦犧襲 xia下匣呷狎俠柙夏峽狹暇煆瑕遐瞎蝦轄霞黠 xiang向享巷庠相香祥廂湘翔象鄉項想詳像餉箱橡襄嚮瓖響饗鑲 xiao小孝肖削哮宵效校消笑崤梟淆逍傚硝詨嘯銷霄曉蕭篠簫瀟囂驍 yan妍言奄岩延沿炎兗咽彥研衍唁宴晏胭偃掩淹焉眼堰湮焰硯腌菸郾雁煙厭嫣演筵醃燕燄諺閻檐縯顏嚥簷嚴儼贗鼴巖饜驗艷魘鹽釅豔 yi一乙已弋刈以亦伊圯夷屹衣佚役抑沂矣迆邑依佾宜怡易咦咿奕姨帟弈疫羿迤倚栘浥益胰偯異痍移翌壹揖椅貽軼逸意溢睪義肄裔詣飴旖漪疑蜴億儀毅誼劓噫憶縊遺頤翳翼臆彝醫鎰繹藝蟻議譯囈懿驛 zi子之支止卮只汁字旨自至吱址孜志制姊枝治泜炙直知肢芝芷咨咫姿姪峙指祉籽胝致值恣玆祗秩紙脂茲衹隻執梓梔淄痔窒趾孳智植殖滋痣紫蛭滓稚置訾資貲輊雉摭漬滯緇蜘製誌幟徵摯緻質輜諮錙髭櫛擲織職齜躑躓 zong中仲宗忠盅重冢衷眾終棕傯塚腫種粽綜踵總縱鍾蹤鬃鐘 zu主朮朱竹住佇助足侏卒拄杼注竺阻俎柱苧株珠祖祝租茱族渚硃組蛀逐煮筑蛛註詛貯誅跦箸銖諸豬駐築燭鏃躅鑄囑矚'.split(' ')){const m=g.match(/^[a-zü]+/)[0];for(const c of g.slice(m.length))SND[c]=m}
 const plainT=c=>c.replace(/[，,。！!？?\s]/g,'');
 const snd=w=>[...w].map(c=>SND[c]||c).join(' ');
-const WORDS='代入 消去 加減 聯立 方程式 係數 未知數 等於 倒數 計時 出題 答案 分鐘 相加 相減 相反數 下一題 上一題 下一步 上一步 移項 驗算 收據 第一式 第二式 乘以'.split(' ').map(w=>[w,snd(w),w.length]).sort((a,b)=>b[2]-a[2]);
+const WORDS='代入 消去 加減 聯立 方程式 係數 未知數 等於 倒數 計時 出題 答案 分鐘 相加 相減 相反數 下一題 上一題 下一步 上一步 驗算 收據 第一式 第二式 乘以'.split(' ').map(w=>[w,snd(w),w.length]).sort((a,b)=>b[2]-a[2]);
 const NUMS=Object.fromEntries([...'零一二三四五六七八九十兩'].map(c=>[snd(c),c]));
 const asNum=c=>/[\d零一二三四五六七八九十兩]/.test(c)?c:NUMS[snd(c)]||c;
 const CN='零一二兩三四五六七八九十百';
@@ -625,6 +625,7 @@ const FAQ=[[/(今天|這節課|這個單元|這一課).*(學|教|重點)|重點(
 [/什麼時候.*(加|減)|(相加|相減).*(還是|什麼時候|怎麼|哪)|加還是減|要加還是要減/,'要消去的未知數，係數互為相反數就相加，係數一樣就相減。'],
 [/為什麼.*(可以|能).*(相加|相減|加起來|加減)/,'因為等量公理。等號兩邊加上或減去一樣大的數，還是會相等。'],
 [/為什麼.*消去|消去.*(為什麼|做什麼|意思)/,'兩個未知數一起算太難。消去一個，就變成只有一個未知數，以前就會解了。'],
+[/(聯立|方程式).*(怎麼|如何)(解|算|做)|^怎麼解/,'四個步驟：先消去一個未知數，解出剩下的那一個，再代回去求另一個，最後驗算。'],
 [/代入消去|代入法|代入.*(怎麼|步驟|什麼)/,'代入消去法，是先把一式寫成 x 等於或 y 等於，再代進另一式，這樣就只剩一個未知數。'],
 [/加減消去|加減法|加減.*(怎麼|步驟|什麼)/,'加減消去法，是把兩個方程式相加或相減，讓其中一個未知數不見。係數不一樣時，先各乘一個數。'],
 [/括號/,'把整個式子換進去時要加括號。例如 2 乘以 x，x 換成 4y−3，就是 2(4y−3)，兩項都要乘以 2。'],
@@ -781,6 +782,7 @@ function more(raw,t,d){let m;const yes=(a,b)=>{talk(a,b);return true};
   const a=idea(t);if(a){leo('talk');return yes(a)}
   return false}
 function command(raw){if(expect==='y')expect='';
+  if(aiOn()&&!fromAI&&/出.{0,4}題|設計|想一?題/.test(raw)&&/應用|情境|生活|故事|有關|關於|同籠/.test(raw)&&!parseQ(raw)){askAI(raw);return}
   const t=raw.replace(NAME,'').replace(/[，,。！!？?\s]/g,''),d=digits(t);let m;
   if(m=raw.match(/(?:發問|問大家|問同學)[，,：:\s]*(.+)/)){S.tab=6;ask6(m[1]);return}
   if((/(你|利歐|幫我|幫忙|隨便|隨機|再|另外).{0,3}出|^出一?個?題$|考考?(大家|他們|我)|出.{0,4}(代入|加減|難|簡單|分數|小數)/.test(t)||/^(難|簡單)一?點$/.test(t))&&!parseQ(raw.replace(NAME,''))&&!/(?<!幫)我(想|要)?出/.test(t)){ownGo(makeQ(t),false);return}
