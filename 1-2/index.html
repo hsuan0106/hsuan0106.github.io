@@ -117,7 +117,7 @@ dialog{background:var(--bg);color:var(--ink);border:10px solid var(--wood);max-w
 dialog h2{font-size:32px;line-height:1.2;margin-bottom:10px}dialog form{display:grid;gap:10px;max-width:420px}dialog .row{margin-top:14px}
 @media(max-width:700px){#join2{grid-template-columns:minmax(0,1fr)}}
 /* 利歐：平面版 */
-#pet{position:fixed;right:18px;bottom:12px;width:132px;z-index:5;touch-action:none}
+#pet{position:fixed;right:18px;bottom:6px;width:126px;display:flex;flex-direction:column-reverse;align-items:center;gap:5px;z-index:5;touch-action:none}
 #leo{display:block;width:100%;padding:0;border:0;min-height:0;cursor:grab;background:none!important}#leo svg{display:block;width:100%;overflow:visible}#leo svg *{transform-box:view-box}
 #leo .bob{transform-origin:376px 645px;animation:bob 3s ease-in-out infinite}@keyframes bob{50%{transform:scale(1.012,.985)}}
 #leo .tail{transform-origin:185px 400px;animation:wag .8s ease-in-out infinite alternate}@keyframes wag{from{transform:rotate(-7deg)}to{transform:rotate(9deg)}}
@@ -130,15 +130,15 @@ dialog h2{font-size:32px;line-height:1.2;margin-bottom:10px}dialog form{display:
 #leo[data-s=cheer] .lid{display:none}#leo[data-s=cheer] .joy{display:block}#leo[data-s=cheer] .tail{animation-duration:.2s}#leo[data-s=cheer] .bob{animation:hop .25s ease-out infinite alternate}@keyframes hop{to{transform:translateY(-42px)}}
 #leo .hearts{display:none}#leo[data-s=pet] .hearts{display:block}#leo .ht{animation:float 1.1s ease-out infinite both}@keyframes float{0%{opacity:0;transform:translateY(30px)}25%{opacity:1}100%{opacity:0;transform:translateY(-70px)}}
 #leo[data-s=pet] .lid{display:none}#leo[data-s=pet] .joy{display:block}#leo[data-s=pet] .tail{animation-duration:.16s}#leo[data-s=pet] .head{animation:nuz .55s ease-in-out infinite alternate}@keyframes nuz{from{transform:translateY(10px) rotate(-7deg)}to{transform:translateY(4px) rotate(5deg)}}#leo[data-s=pet] .eL{transform:translateY(10px) rotate(-14deg)}#leo[data-s=pet] .eR{transform:translateY(10px) rotate(14deg)}
-#bub{position:absolute;right:calc(100% + 6px);bottom:6px;width:min(400px,calc(100vw - 180px));background:#fbeb9c;color:#26313a;padding:12px 14px;box-shadow:1px 4px 7px #0b1f1766}
-body.stu #tags,body.stu #mute{display:none}#mute{border:0;min-height:30px;line-height:30px;position:absolute;left:50%;translate:-50% 0;bottom:24px;background:#26313a;color:#fff;padding:0 10px;font-size:15px;white-space:nowrap;border-radius:3px;z-index:1}#mute[hidden]{display:none}#mic.off{background:#4a5a53!important}
+#bub{position:absolute;right:calc(100% + 6px);bottom:6px;width:min(400px,calc(100vw - 180px));background:#fbeb9c;color:#26313a;padding:10px 14px;box-shadow:1px 4px 7px #0b1f1766;border-radius:4px}
+body.stu #tags,body.stu #mute{display:none}#mute{border:0;min-height:30px;line-height:30px;background:#26313a;color:#fff;padding:0 10px;font-size:15px;white-space:nowrap;border-radius:3px;z-index:1}#mute[hidden]{display:none}#mic.off{background:#4a5a53!important}
 .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.72em;line-height:1.05;margin:0 .12em}.fr i{font-style:normal;padding:0 .15em}.fr i+i{border-top:2px solid currentColor}
 #pet.flip #bub{right:auto;left:calc(100% + 6px)}#pet.top #bub{bottom:auto;top:6px}
 #bub:has(#menu[hidden]){pointer-events:none}
 #words{font-size:21px;line-height:1.35;overflow-wrap:anywhere}#words.big{font-size:64px;line-height:1;text-align:center}
 #menu{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#menu button{border-color:#26313a;padding:2px 10px;font-size:17px}#menu [aria-pressed=true]{background:#c63d32;color:#fff;border-color:#c63d32}#menu input{flex:1 1 100%;background:#fff;border-color:#26313a}
 #help{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 22px;margin-top:12px}#help h3{font-size:19px;color:var(--x)}#help button{font-size:17px;min-height:40px;padding:2px 10px;margin:5px 6px 0 0;border-color:var(--soft);text-align:left}
-#tags{position:absolute;left:50%;translate:-50% 0;bottom:-10px;display:flex;gap:4px;z-index:2}#tags button{border:0;min-height:30px;line-height:30px;padding:0 8px;font-size:15px;white-space:nowrap;border-radius:3px;color:#fff;background:#4a2d15}#mic{background:#c63d32!important}
+#tags{display:flex;gap:4px;width:max-content}#tags button{border:0;min-height:30px;line-height:30px;padding:0 8px;font-size:15px;white-space:nowrap;border-radius:3px;color:#fff;background:#4a2d15}#mic{background:#c63d32!important}
 #top{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;justify-content:space-between}
 #clock{font-size:clamp(64px,8vw,104px);line-height:1;font-weight:700;color:var(--x);font-variant-numeric:tabular-nums;white-space:nowrap}#clock.hurry{color:var(--red);animation:beat 1s infinite}#clock.over{color:var(--red);font-size:clamp(44px,5vw,64px)}@keyframes beat{50%{transform:scale(1.08)}}
 #clock.start{animation:start 1.1s ease-out}@keyframes start{from{transform:translate(-20vw,20vh) scale(2.4)}40%{transform:translate(-20vw,20vh) scale(2.4)}}body.stu #clock.start{animation:none}
@@ -417,14 +417,14 @@ function sayIt(read,plan=best){const parts=spoken(read).match(/[^。！？!?]+[�
   const v=PLANS[plan](),simple=plan>0;
   talking=true;let begun=false,over=false;clearTimeout(talk.guard);clearTimeout(talk.wait);
   const rest=()=>{talking=false;if(after){awake=Date.now()+after;after=0}soft=Date.now()+10000;clearTimeout(talk.guard);clearTimeout(talk.wait);if(ear)leo('listen');else if($('leo').dataset.s==='talk')leo('idle')};
-  const done=()=>setTimeout(()=>{if(hush===id)rest()},400);
+  const done=()=>setTimeout(()=>{if(hush===id)rest()},220);
   const again=()=>{if(hush!==id||over)return;over=true;if(plan<PLANS.length-1)sayIt(read,plan+1);else{speechSynthesis.cancel();best=0;dumb=true;badge();rest()}};
   talk.guard=setTimeout(done,4000+read.length*450);
   /* 一句一句說，句子之間會自然停頓；問句語調高一點。備用聲音不調語調，免得又失敗 */
   held=parts.map((p,k)=>{const u=new SpeechSynthesisUtterance(p);u.lang='zh-TW';if(v){u.voice=v;u.lang=v.lang}u.volume=S.vol??1;u.rate=S.rate||1;if(!simple)u.pitch=/[？?]/.test(p)?1.12:/[！!]/.test(p)?1.1:1.04;
     u.onstart=()=>{if(hush!==id)return;begun=true;best=plan;if(dumb){dumb=false;badge()}if($('leo').dataset.s!=='pet'){clearTimeout(mood);$('leo').dataset.s='talk'}};if(k===parts.length-1)u.onend=()=>{if(begun&&hush===id)fire();begun?done():again()};
     u.onerror=e=>{if(hush!==id||/cancel|interrupt/.test(e.error||''))return;if(e.error==='not-allowed'){waiting=read;rest();badge()}else if(!begun)again();else if(k===parts.length-1)done()};return u});
-  const go=()=>{if(hush!==id)return;held.forEach(u=>speechSynthesis.speak(u));speechSynthesis.resume?.();talk.wait=setTimeout(()=>{if(!begun)again()},3000)};
+  const go=()=>{if(hush!==id)return;held.forEach(u=>speechSynthesis.speak(u));speechSynthesis.resume?.();talk.wait=setTimeout(()=>{if(!begun)again()},2200)};
   /* 剛取消就馬上說，瀏覽器有時會整句吃掉，所以隔一下再說 */
   if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,150)}else go()}
 
@@ -503,10 +503,15 @@ function pairSay(q){const p=q.p,t=S.tab,txt=pairTxt(...p);if(shown||[1,5].includ
   if(t===4){inp=p.map(f);dig();return}inp=p.map(v=>f(v));panel();if(t===7){const s=whichOK(p);talk(s==='兩式都成立'?'對，兩個式子都成立！':`代進去看，${s}。`);if(s==='兩式都成立')leo('cheer');return}$('check').click()}
 /* 短口令說完就做，不等瀏覽器判斷整句結束 */
 let early='',earlyT=0,earlyAt=0;
-const quick=c=>{const t=plainT(c);if(/然後|接著|順便/.test(t))return false;return/^(看|公布)?答案$|^[上下]一[題步]$|^(停|暫停|繼續|停止計時|開始計時)$|^抽號碼$/.test(t)||/(計時|倒數).*(秒|分鐘|分半)$/.test(t)&&secondsIn(c)>0};
+const quick=c=>{const t=plainT(c);if(!t||/然後|接著|順便/.test(t))return 0;
+  if(/^(看|公布|對)?答案$|^[上下]一[題步個]?(題|步|活動)$|^(停|暫停|繼續|停止計時|開始計時|重來|唸題目|再說一次|安靜|出聲|摸摸你?|拍拍手|蓋起來|還剩多久|目前幾分|你出一題|再出一題)$|^抽(號碼|一組)$|^顯示(大家的)?答案$|^(第.{1,2}組|每組)[加減].{1,2}分$/.test(t)||/(計時|倒數).*(秒|分鐘|分半)$/.test(t)&&secondsIn(c)>0||t.length<7&&names.some(n=>plainT(n)===t))return 420;
+  if(expect||part||PREV&&!S.own)return whole(c)?1000:0;if(idea(t,digits(t))&&/(什麼|嗎|呢|哪裡|怎麼辦|意思|關係|不同|怎麼[^，]{1,4}|為什麼.{4,})$/.test(t))return 750;if(/^什麼(是|叫).{2,}$/.test(t)&&idea(t,digits(t)))return 950;return whole(c)?1000:0};
+/* 整題都聽懂了，不用等瀏覽器確定講完 */
+const whole=c=>{const q=parseQ(typeof joined==='function'?joined(c):c);return!!q&&!q.err&&!/^[chep]$/.test(q.k||'')&&!/(加|減|等於|乘以?|除以|分之|負|和|通過|逗號)$/.test(plainT(c))};
+const sameQ=(a,b)=>{const J=z=>JSON.stringify(parseQ(z)||0);return J(a)===J(b)};
 function startMic(){if(ear)return;const r=hear(true,(t,alts=[t])=>{alts=alts.map(fix);t=alts[0];
     /* 已經搶先做了，最後結果只處理多出來的話 */
-    if(early){const e0=early;early='';clearTimeout(earlyT);if(Date.now()-earlyAt<6000){const x=plainT(t.replace(NAME,'')),y=plainT(e0);if(x.length-y.length<3)return;const cut=t.search(/然後|接著|順便|並且/);if(cut<0)return;heard(t.slice(cut).replace(/^(然後再?|接著|順便|並且)/,''));return}}
+    if(early){const e0=early;early='';clearTimeout(earlyT);if(Date.now()-earlyAt<6000){const full0=(t.match(NAME)?t.slice(t.search(NAME)).replace(NAME,''):t).replace(/^[，,。\s]+/,''),x=plainT(full0),y=plainT(e0);if(x!==y&&whole(full0)&&!sameQ(full0,e0)||x!==y&&x.length>y.length&&idea(x,digits(x))&&idea(x,digits(x))!==idea(y,digits(y))){hush++;talking=false;speechSynthesis.cancel();part='';heard(full0);return}if(x.length-y.length<3)return;const cut=t.search(/然後|接著|順便|並且/);if(cut<0)return;heard(t.slice(cut).replace(/^(然後再?|接著|順便|並且)/,''));return}}
     const nd=alts.filter(a=>NAME.test(a)),named=nd.length?bestOf(nd):'';
     if(talking){if(!named||NAME.test(lastSay))return;hush++;talking=false;speechSynthesis.cancel()}
     if(named){const m=named.match(NAME),c=named.slice(m.index+m[0].length).replace(/^[，,。！!？? ]+/,'');
@@ -517,12 +522,12 @@ function startMic(){if(ear)return;const r=hear(true,(t,alts=[t])=>{alts=alts.map
   if(!r)return;
   /* 正在聽你說的時候，把聽到的字即時顯示出來 */
   const base=r.onresult;r.interimResults=true;r.onresult=e=>{let t='';for(let k=e.resultIndex||0;k<e.results.length;k++)t+=e.results[k][0].transcript;t=fix(t);
-    clearTimeout(earlyT);if(!talking&&!e.results[e.results.length-1].isFinal&&!early){const n0=t.match(NAME),c0=n0?t.slice(n0.index+n0[0].length).replace(/^[，,。\s]+/,''):t;if((n0||Date.now()<awake)&&quick(c0))earlyT=setTimeout(()=>{if(talking)return;early=c0;earlyAt=Date.now();heard(c0)},650)}
+    clearTimeout(earlyT);if(!talking&&!e.results[e.results.length-1].isFinal&&!early){const n0=t.match(NAME),c0=n0?t.slice(n0.index+n0[0].length).replace(/^[，,。\s]+/,''):t;const wq=(n0||Date.now()<awake)&&quick(c0);if(wq)earlyT=setTimeout(()=>{if(talking)return;early=c0;earlyAt=Date.now();heard(c0)},wq)}
     if($('heardS'))$('heardS').textContent=t;else if(!talking&&(Date.now()<awake||NAME.test(t))&&$('menu').hidden){const nm=t.match(NAME);if(Date.now()<awake||nm)preview(nm?t.slice(nm.index+nm[0].length).replace(/^[，,。\s]+/,''):t);clearTimeout(quiet);$('words').className='';$('words').textContent=t+'…';$('bub').hidden=false;quiet=setTimeout(()=>$('bub').hidden=true,5000);if(Date.now()<awake)awake=Math.max(awake,Date.now()+4000)}
     base(e)};
   rec=r;ear=true;S.mic=true;save();mic();let bad=false;
   r.onerror=e=>{const m=micErr(e.error);if(m){bad=true;talk(m)}};
-  r.onend=()=>{if(rec!==r)return;if(bad){stopMic();return}setTimeout(()=>{if(rec===r&&!document.hidden)try{r.start()}catch{}},250)};
+  r.onend=()=>{if(rec!==r)return;if(bad){stopMic();return}const re=()=>{if(rec===r&&!document.hidden)try{r.start()}catch{setTimeout(re,300)}};setTimeout(re,60)};
   try{r.start()}catch{stopMic()}}
 const micBtn=()=>{if(ear){stopMic();S.mic=false;awake=after=soft=0;expect=part='';save();mic();talk('好，麥克風關了。')}else{awake=Date.now()+10000;startMic()}};$('mic').onclick=micBtn;
 document.addEventListener('visibilitychange',()=>{if(rec)try{document.hidden?rec.abort():rec.start()}catch{}});
@@ -809,6 +814,19 @@ const say2=t=>talk(t);
 const vo=()=>{$('vo').setAttribute('aria-pressed',voiceOn);if(!voiceOn){hush++;talking=false;waiting=''}badge()};
 $('mute').onclick=()=>{if(voiceOn&&dumb){soundTest();return}if(!voiceOn){voiceOn=true;vo();talk('好，我會出聲。')}};
 
+/* 對話框自己找空的地方：不蓋到題目、黑板、按鈕和計分，離利歐越近越好 */
+function place(){const b=$('bub'),p=$('pet');if(b.hidden||STU)return;b.style.cssText='';if(!$('menu').hidden)return;
+  const C=10,W=innerWidth,H=innerHeight,nx=Math.ceil(W/C),ny=Math.ceil(H/C),G=new Uint8Array(nx*ny),mark=(r,k=1,m=5)=>{if(r.width<2||r.height<2)return;const x0=Math.max(0,Math.floor((r.left-m)/C)),x1=Math.min(nx,Math.ceil((r.right+m)/C)),y0=Math.max(0,Math.floor((r.top-m)/C)),y1=Math.min(ny,Math.ceil((r.bottom+m)/C));for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)if(G[y*nx+x]<k)G[y*nx+x]=k};
+  const R=document.createRange();for(const root of[document.querySelector('header'),$('board'),$('panel'),$('ledge'),$('clock')]){if(!root||root.hidden)continue;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT,{acceptNode:n=>n.nodeType===1?(n.hidden?NodeFilter.FILTER_REJECT:/^(BUTTON|INPUT|TEXTAREA|TABLE|IMG|svg)$/.test(n.tagName)||/\b(paper|mach|tb|box)\b/.test(n.className)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_SKIP):n.data.trim()?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT});
+    const v=root.id==='ledge'?1:2;if(root.id==='board'&&root.tagName==='svg')mark(root.getBoundingClientRect(),2);else for(let n;n=w.nextNode();){if(n.nodeType===1)mark(n.getBoundingClientRect(),v);else{R.selectNodeContents(n);for(const r of R.getClientRects())mark(r,v)}}}
+  const dog=$('leo').getBoundingClientRect(),pr=p.getBoundingClientRect();mark(dog,2,2);mark($('tags').getBoundingClientRect(),2,2);if(!$('mute').hidden)mark($('mute').getBoundingClientRect(),2,2);
+  const S1=new Int32Array((nx+1)*(ny+1));for(let y=0;y<ny;y++)for(let x=0,r=0;x<nx;x++){r+=G[y*nx+x]===2?20:G[y*nx+x];S1[(y+1)*(nx+1)+x+1]=S1[y*(nx+1)+x+1]+r}
+  const cx=(dog.left+dog.right)/2,cy=dog.top+dog.height*.35;let best=null;b.style.right=b.style.bottom='auto';
+  for(const[mw,fs]of[[400,21],[320,21],[260,20],[210,19],[170,18],[300,17]]){b.style.maxWidth=mw+'px';b.style.width='max-content';$('words').style.fontSize=$('words').className?'':fs+'px';const h=b.offsetHeight,w=b.offsetWidth,cw=Math.ceil(w/C),ch=Math.ceil(h/C);
+    for(let y=0;y+ch<=ny&&(y*C+h<=H);y++)for(let x=0;x+cw<=nx&&(x*C+w<=W);x++){const o=S1[(y+ch)*(nx+1)+x+cw]-S1[y*(nx+1)+x+cw]-S1[(y+ch)*(nx+1)+x]+S1[y*(nx+1)+x],X=x*C,Y=y*C,dx=Math.max(X-cx,0,cx-X-w),dy=Math.max(Y-cy,0,cy-Y-h),d=Math.hypot(dx,dy)+(21-fs)*14+o*40;if(!best||d<best.d)best={d,o,X,Y,mw,fs}}}
+  b.style.maxWidth=best.mw+'px';$('words').style.fontSize=$('words').className?'':best.fs+'px';b.style.left=best.X-pr.left+'px';b.style.top=best.Y-pr.top+'px'}
+{let q=0;const go=()=>{if(q||$('bub').hidden)return;q=1;requestAnimationFrame(()=>{q=0;place()})};new MutationObserver(()=>{if(!$('bub').hidden)place()}).observe($('bub'),{attributes:true,attributeFilter:['hidden'],childList:true,subtree:true,characterData:true});
+new MutationObserver(go).observe(document.querySelector('main'),{childList:true,subtree:true,characterData:true});new MutationObserver(go).observe($('pet'),{attributes:true,attributeFilter:['class','style']});addEventListener('resize',go);addEventListener('scroll',go,true)}
 /* 拖動利歐；沒有拖動就是點牠 */
 /* 摸摸利歐：滑鼠在牠身上來回摸，或按著不動 */
 function petIt(say){if(!say&&talking)return;leo('pet');const w=pickOne(['好舒服喔。','嘿嘿，再摸一下。','最喜歡你了。','尾巴停不下來了。']);if(say){talk(w);clearTimeout(mood);leo('pet');return}
@@ -893,7 +911,7 @@ async function follow(){if(!document.hidden||!cur){const r=await call({a:'state'
     const newQ=cur!==r.q;if(cur!==r.q||L.s!==r.s||L.raw!==r.text){cur=r.q;L.raw=r.text;L.s=r.s;mine='';draft='';inp=['',''];ans=null;shown=false;msg='';S.tab=ok?t:0;if(ok&&t<6)S.i[t]=i;S.free=r.text;S.own=own;S.on=i;L.wait=!ok;L.off=!r.s;panel();draw()}
     if(r.left>0){const u=Date.now()+r.left;if(Math.abs(u-end)>1500)showClock(u)}else if(clock&&end-Date.now()>1500)stopClock();else if(!clock&&!$('clock').hidden&&newQ)stopClock();
     if(ok&&r.rev!==shown){shown=r.rev;if(shown){const w=want(),good=mine&&mine===w;if(t===7&&!w)msg='聽老師說明。';else if(t!==6)msg=(mine?good?'<b class="cx">答對了。</b><br>':`<b class="cr">你的答案是 ${pretty(esc(mine))}。</b><br>`:'')+`答案是 ${pretty(esc(w))}。<br>`+(t===7?pretty(esc(ownWhy(own))):t===5?says[i].w:t===1?sysOf(chks[i].e).map((E,k)=>NO[k]+' '+test(E,rat(chks[i].p[0]),rat(chks[i].p[1]))).join('<br>'):say1());if(mine&&t!==6&&want())leo(good?'cheer':'oops')}else msg='';panel();draw()}}}
-  setTimeout(follow,3500+Math.random()*1500)}
+  setTimeout(follow,2600+Math.random()*900)}
 function student(){document.body.classList.add('stu');$('check').textContent='送出';S.i=[0,0,0,0,0,0,0,0];
   if(!ready){$('class').hidden=true;$('who').hidden=false;$('who').innerHTML='<h2>老師還沒開放作答。</h2>';return}
   let no='';try{no=localStorage.getItem('leoNo')||''}catch{}
