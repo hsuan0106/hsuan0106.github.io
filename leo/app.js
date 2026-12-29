@@ -12,7 +12,7 @@ const lib=src=>lib[src]||=new Promise((r,j)=>{const s=el('script',{src,onload:r,
 const CDN='https://cdn.jsdelivr.net/npm/',LIBS=window.LEO_LIBS||{pdf:CDN+'pdfjs-dist@3.11.174/build/pdf.min.js',pdfw:CDN+'pdfjs-dist@3.11.174/build/pdf.worker.min.js',zip:CDN+'jszip@3.10.1/dist/jszip.min.js',docx:CDN+'docx-preview@0.3.5/dist/docx-preview.min.js',xlsx:CDN+'xlsx@0.18.5/dist/xlsx.full.min.js',pptx:CDN+'pptx-preview@1.0.7/dist/pptx-preview.umd.js',qr:CDN+'qrcode-generator@1.4.4/qrcode.js',ggb:'https://www.geogebra.org/apps/deployggb.js'};
 
 /* ===== 記住的事 ===== */
-const S={vol:'1b',id:'',voice:true,rate:1,loud:1,vname:'',...(store('S')||{})},save=()=>store('S',S);
+const S={vol:'1b',id:'',voice:true,rate:1,loud:1,vname:'',tpl:'',...(store('S')||{})},save=()=>store('S',S);
 const VOL={'1a':'一上','1b':'一下','2a':'二上','2b':'二下','3a':'三上','3b':'三下'};
 let U=UNITS.find(u=>u.v+u.n===S.id)||null,mode='home';
 const setU=u=>{U=u;S.id=u.v+u.n;S.vol=u.v;save();now()};
@@ -32,7 +32,16 @@ let hush=0,talking=false,lastSay='',hideT=0,held=[],best=0,waiting='',tts=null;
 const zh=()=>{const k=v=>(/TW/i.test(v.lang)?4:/CN/i.test(v.lang)?1:0)+(/natural|online|neural/i.test(v.name)?3:/google/i.test(v.name)?2:0);return(window.speechSynthesis?.getVoices()||[]).filter(v=>/^zh/i.test(v.lang)&&!/HK|yue/i.test(v.lang)).sort((a,b)=>k(b)-k(a))};window.speechSynthesis?.getVoices();
 const sup={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁻':'負','ⁿ':'n','ᵐ':'m'};
 const spoken=s=>s.replace(/[⁰¹²³⁴-⁹⁻ⁿᵐ]+/g,m=>{const t=[...m].map(c=>sup[c]||'').join('');return t==='2'?'平方':t+'次方'}).replace(/(\d+)\s*\/\s*(\d+)/g,'$2分之$1').replace(/(\d|\)|[a-z])\s*−/g,'$1減').replace(/−/g,'負').replace(/＋/g,'加').replace(/＝/g,'等於').replace(/×/g,'乘').replace(/÷/g,'除以').replace(/√/g,'根號').replace(/＞/g,'大於').replace(/＜/g,'小於').replace(/≥/g,'大於等於').replace(/≤/g,'小於等於').replace(/∠/g,'角').replace(/°/g,'度').replace(/[｜|]/g,'').replace(/\(\s*([^(),]+),\s*([^(),]+)\)/g,'$1，$2').replace(/[「」《》]/g,'');
-function stopTalk(){if(talking)talkEnd=Date.now();hush++;talking=false;waiting='';window.speechSynthesis?.cancel();tts?.stop?.();gate()}
+/* 聲音模板：同一台電腦有的聲音，配上不同的高低和快慢。cv 是 Claude 的聲音，只有 claude.ai 那版有 */
+const TPL=[{n:'活潑小狗',v:/HsiaoYu|Xiaoyi|Yating|雅婷/,p:1.5,r:1.12},{n:'小男生',v:/Yunxia|YunJhe|Yunxi/,p:1.45,r:1.05},{n:'溫柔姊姊',v:/HsiaoChen|Hanhan|Xiaoxiao/,p:1,r:.92},{n:'開朗同學',v:/HsiaoYu|Yating|Xiaoyi/,p:1.15,r:1.05},{n:'大哥哥',v:/YunJhe|Zhiwei|Yunxi/,p:1,r:1},{n:'新聞主播',v:/HsiaoChen|Hanhan|Xiaoxiao/,p:.95,r:1.15},{n:'老爺爺',v:/YunJhe|Zhiwei|Yunjian/,p:.6,r:.82},{n:'慢慢說',v:/HsiaoChen|Hanhan|Xiaoxiao/,p:1.05,r:.75}];
+const CTPL=[['Claude 聲音一','rounded',1],['Claude 聲音二','glassy',1],['Claude 聲音三','airy',1],['Claude 聲音四','buttery',1],['Claude 小狗快快說','glassy',1.25],['Claude 慢慢說','rounded',.8]].map(([n,cv,r])=>({n,cv,r}));
+const tpls=()=>[...(ART&&ttsC?CTPL:[]),...(window.speechSynthesis?TPL:[])],tpl=()=>tpls().find(t=>t.n===S.tpl)||null;
+let ttsC=null;/* Claude 的聲音 */
+function voices(){const a=tpls();if(!a.length)return say('這台電腦不能出聲。','oops');const ol=el('ol',{class:'pts',style:'columns:2;column-gap:2em;list-style:none'},a.map((t,i)=>el('li',{class:t.n===S.tpl?'new':'',style:'cursor:pointer',onclick:()=>useVoice(i)},el('span',{class:'soft',text:(i+1)+'　'}),t.n)));
+  show('voices',proj(el('h2',{text:'想要哪一種聲音？'}),ol,el('p',{class:'say',text:'說「第三個」，或點一下，就會試唸。'})));say('說第幾個，我唸給你聽。','talk')}
+function useVoice(i){const t=tpls()[i];if(!t)return say(`只有 ${tpls().length} 種。`,'oops');stopTalk();S.tpl=t.n;S.voice=true;best=0;save();voicesMark(i);waitFor(12000);say('大家好，我是利歐。我們來上數學課吧！','cheer')}
+const voicesMark=i=>{if(mode==='voices')document.querySelectorAll('#view ol.pts li').forEach((l,k)=>l.className=k===i?'new':'')};
+function stopTalk(){if(aiCtl){aiCtl.abort();aiCtl=null}if(talking)talkEnd=Date.now();hush++;talking=false;waiting='';window.speechSynthesis?.cancel();tts?.stop?.();gate()}
 /* 利歐說的話放在最下面，像字幕一樣一次一句，不蓋到黑板 */
 let lines=[],li=0,capT=0;
 function line(k){clearTimeout(capT);clearTimeout(hideT);if(k>=lines.length)return;li=k;const b=$('bub'),t=lines[k];b.textContent=t;const ms=Math.max(2600,t.length*300);if(k<lines.length-1)capT=setTimeout(()=>line(k+1),ms*(S.voice?2:1));else hideT=setTimeout(()=>b.hidden=true,ms+3500)}
@@ -42,13 +51,13 @@ new MutationObserver(m=>new Set(m.map(x=>x.target.closest?.('#bub,#ggbsay')).fil
 function say(t,mood='talk',read=t){lastSay=read;caption(t);act(mood);if(S.voice&&!STU)speak(read);ears()}
 function rest(id){if(hush!==id)return;talking=false;talkEnd=Date.now();gate();if(after){awake=Date.now()+after;after=0}act(Date.now()<awake?'listen':'idle');ears()}
 function speak(read,plan=best){const id=++hush,parts=spoken(read).match(/[^。！？!?]+[。！？!?]*/g)||[];if(!parts.length)return;talking=true;clearTimeout(speak.g);clearTimeout(speak.w);
-  if(tts){gate();speak.g=setTimeout(()=>rest(id),4000+read.length*450);tts.speak(parts.join('')).catch(()=>{}).finally(()=>setTimeout(()=>rest(id),350));return}
+  const st=tpl();if(ttsC&&!(st&&st.v)&&tts){gate();speak.g=setTimeout(()=>rest(id),4000+read.length*450);const T=tts,go=n=>T.speak(parts.join(''),st?{voice:st.cv,rate:Math.min(1.5,Math.max(.7,st.r*S.rate))}:{}).then(()=>setTimeout(()=>rest(id),350),e=>{if(hush!==id)return;if(e?.code==='busy'&&n<4)return setTimeout(()=>hush===id&&go(n+1),350);/* Claude 的聲音不能用，就換瀏覽器的 */if(window.speechSynthesis&&!/stop/.test(e?.code||'')){tts=null;clearTimeout(speak.g);speak(read);return}rest(id)});go(0);return}
   if(!window.speechSynthesis){talking=false;return}
   if(navigator.userActivation&&!navigator.userActivation.hasBeenActive){waiting=read;talking=false;return}
   gate();
-  const v=[()=>zh().find(v=>v.name===S.vname)||zh()[0],()=>zh().find(v=>v.localService&&!/online/i.test(v.name)),()=>null][plan]();let begun=false,over=false;
+  const v=[()=>st&&st.v&&zh().find(v=>st.v.test(v.name))||zh().find(v=>v.name===S.vname)||zh()[0],()=>zh().find(v=>v.localService&&!/online/i.test(v.name)),()=>null][plan]();let begun=false,over=false;
   const again=()=>{if(hush!==id||over)return;over=true;plan<2?speak(read,plan+1):rest(id)};speak.g=setTimeout(()=>rest(id),4000+read.length*450);
-  held=parts.map((p,k)=>{const u=new SpeechSynthesisUtterance(p);u.lang=v?v.lang:'zh-TW';if(v)u.voice=v;u.rate=S.rate;u.volume=S.loud;if(!plan)u.pitch=/[？?]/.test(p)?1.12:1.05;
+  held=parts.map((p,k)=>{const u=new SpeechSynthesisUtterance(p);u.lang=v?v.lang:'zh-TW';if(v)u.voice=v;u.rate=Math.min(2,Math.max(.5,S.rate*(st&&st.v?st.r:1)));u.volume=S.loud;if(st&&st.v)u.pitch=st.p;else if(!plan)u.pitch=/[？?]/.test(p)?1.12:1.05;
     u.onstart=()=>{if(hush===id){if(parts.length===lines.length)line(k);begun=true;best=plan;clearTimeout(speak.w);if(!/cheer|oops/.test($('leo').dataset.s)){clearTimeout(mood);$('leo').dataset.s='talk'}}};
     u.onend=()=>{if(k===parts.length-1)begun?setTimeout(()=>rest(id),350):again()};u.onerror=e=>{if(!/cancel|interrupt/.test(e.error||''))begun?k===parts.length-1&&rest(id):again()};return u});
   const go=()=>{if(hush!==id)return;held.forEach(u=>speechSynthesis.speak(u));speechSynthesis.resume?.();speak.w=setTimeout(()=>{if(!begun)again()},3000)};
@@ -98,7 +107,7 @@ let SAYS=null;function guess(alts){SAYS||=[...new Set(['打開簡報','下一頁
   let best=null,low=1;for(const a of alts){const f=flat(a);for(const g of new Set([f,f.replace(OPEN,''),f.replace(/(好不好|可以嗎|好嗎|謝謝|一下|吧|喔|啊|了)$/,''),f.replace(OPEN,'').replace(/^(介紹|說明|什麼是|解釋)(一下)?/,'')])){const x=syl(g);if(x.length<2||x.length>16)continue;for(const[t,y]of SAYS){if(Math.abs(y.length-x.length)>1)continue;const d=gap(x,y)/y.length,m=y.length<3?.01:y.length<4?.2:.3;if(d<=m&&d<low&&sameNum(f,t)&&known(t)){low=d;best=t}}}}
   if(!best)for(const a of alts){const x=' '+syl(a).join(' ')+' ';let n=0;for(const u of UNITS)for(const k of u.k){const y=syl(k);if(y.length>1&&y.length>n&&x.includes(' '+y.join(' ')+' ')){n=y.length;best=k}}if(best)break}return best}
 /* early：還沒講完就先試，只做聽得很清楚的口令 */
-function heard(alts,early){const nd=alts.find(a=>NAME.test(a));if(early&&(want==='ask'||/發問|問大家|問同學|問全班/.test(alts[0])))return false;
+function heard(alts,early){const nd=alts.find(a=>NAME.test(a));if(early&&(riddle||CAN()&&alts.some(isAsk)))return false;if(!nd&&riddle&&flat(alts[0]).length>25)return false;/* 問題要等整句說完 */if(early&&(want==='ask'||/發問|問大家|問同學|問全班/.test(alts[0])))return false;
   if(talking){const cut=nd&&!NAME.test(lastSay)||alts.some(a=>{const f=flat(a);return(bare(f)||game&&mode==='game'&&game.hear(fix(a),true))&&!flat(lastSay).includes(f)});if(!cut)return false;stopTalk()}
   const soon=t=>!early||!/^(介紹|示範|畫|教我|找|看|打開|說明)$/.test(flat(t).replace(OPEN,'')||flat(t));
   if(nd){const all=[...nd.matchAll(new RegExp(NAME.source,'ig'))],m=all.at(-1),c=nd.slice(m.index+m[0].length).replace(/^[，,。！!？?\s]+/,'')||(all.length>1?'':'');
@@ -136,7 +145,7 @@ function findUnit(raw){const t=fix(raw).replace(/\s/g,''),v=volOf(t),m=digits(t.
 const findHist=t=>{let b='',len=1;for(const k in HIST)for(const w of [...HIST[k][0].split(' '),HIST[k][1]])if(w.length>len&&t.includes(w)){b=k;len=w.length}return b};
 
 /* ===== 黑板首頁 ===== */
-function home(){show('home',el('section',{class:'proj plain'},el('h2',{text:'今天上什麼？'}),ART&&el('p',{class:'say'},'這是試用版。上課請開 ',el('a',{href:'https://hsuan0106.github.io/leo/',target:'_blank',rel:'noopener',text:'hsuan0106.github.io/leo'}))));$('now').textContent=''}
+function home(){show('home',el('section',{class:'proj plain'},el('h2',{text:ART?'想問什麼？':'今天上什麼？'}),ART&&el('p',{class:'say'},'這裡是問答。上課、畫圖請開 ',el('a',{href:'https://hsuan0106.github.io/leo/',target:'_blank',rel:'noopener',text:'hsuan0106.github.io/leo'}))));$('now').textContent=''}
 
 /* ===== 單元介紹、數學史 ===== */
 let point=0;
@@ -195,7 +204,7 @@ const ggbOff=()=>{gs=[];$('ggbsay').hidden=true};
 let gP=null;const loadG=()=>gP||=(async()=>{gBox||=el('div',{id:'ggb'});let off=null;if(!gBox.isConnected){off=el('div',{style:'position:fixed;left:-3000px;top:0;width:1200px;height:680px;visibility:hidden','aria-hidden':'true'},gBox);document.body.append(off)}
   await lib(LIBS.ggb);const w=gBox.clientWidth||1200,h=gBox.clientHeight||680;G=await new Promise((r,j)=>{setTimeout(()=>j(Error('slow')),30000);new GGBApplet({appName:'classic',width:w,height:h,showToolBar:true,showAlgebraInput:true,showMenuBar:false,language:'zh_TW',errorDialogsActive:false,enableUndoRedo:true,showResetIcon:false,useBrowserForJS:true,showKeyboardOnFocus:false,...(window.LEO_GGB||{}),appletOnLoad:r},true).inject('ggb')});if(off&&!off.contains(gBox))off.remove()})().catch(e=>{gP=null;throw e});
 async function ggb(u=U,mine=false){if(!u)mine=true;li2=LESSONS.indexOf(u);if(u&&u.v)setU(u);else if(li2>=0)$('now').textContent='GeoGebra 指令　'+u.n;else now();const say1=$('ggbsay'),box=el('section',{class:'proj plain',style:'padding:0;overflow:hidden'},gBox||=el('div',{id:'ggb'}));show('ggb',box,true);say1.hidden=false;gs=mine?[]:u.g;gi=0;const job=gs;
-  if(ART)say1.hidden=true;if(ART&&mine){plotDraw();return say('試用版只有簡單的方格紙。真的 GeoGebra 在公開網頁版。','talk')}
+  if(ART)say1.hidden=true;if(ART&&mine){plotDraw();return say('這裡只有簡單的方格紙。真的 GeoGebra 在上課網頁。','talk')}
   if(ART){box.replaceChildren(el('h2',{text:'用 GeoGebra 打這幾行'}),el('ul',{class:'pts'},u.g.map(([c,t])=>el('li',{},el('code',{text:c}),'　',el('small',{class:'soft',text:t})))));box.style.padding='';say('這一版不能開 GeoGebra，我把指令寫給你。公開網頁版可以直接畫。','talk');return}
   say1.textContent='正在打開 GeoGebra…';try{if(!G)await loadG();
     if(mode!=='ggb'||gs!==job)return;G.setSize(box.clientWidth,box.clientHeight);const keep=mine&&gMine;gMine=mine;if(!keep){G.newConstruction();made=[];await sleep(300);const w=box.clientWidth*.62,h=box.clientHeight;const k=Math.min(w/16,h/12);G.setCoordSystem(-w/2/k,w/2/k,-h/2/k,h/2/k)}if(mine){say1.hidden=true;return say('打開了。說要畫什麼，我就畫。','cheer')}ggbStep()}
@@ -305,22 +314,26 @@ function login(m=''){const i=el('input',{type:'password',autocomplete:'current-p
   show('login',proj(el('h2',{text:'這一班的密碼'}),el('form',{class:'chalk',onsubmit:async v=>{v.preventDefault();const key=i.value.trim();if(!key)return;e.textContent='連線中…';const w=await call({a:'who',key},3);if(w.err){e.textContent=w.err==='key'?'密碼不對。':'連不上後台，檢查一下網路。';return}
     const z=new Date,p=n=>String(n).padStart(2,'0'),s=`${z.getFullYear()}-${p(z.getMonth()+1)}-${p(z.getDate())} ${p(z.getHours())}:${p(z.getMinutes())}${w.cls?' '+w.cls:''}`,r=await call({a:'set',key,s,q:'x',rev:false},3);if(!r.ok){e.textContent='沒有連上，再按一次。';return}
     Object.assign(L,{on:true,key,s,c:w.c||1,id:0});kept('leoLive',{key,s,c:L.c});kept('leoKey',key);ask(todo||defQ())}},i,el('button',{text:'開始'})),e,el('p',{class:'say',text:'密碼在試算表「設定」那一頁，一班一組。打一次，關掉瀏覽器之前都不用再打。'})));i.focus();say('請打這一班的密碼，打一次就好。','listen')}
-async function ask(q){L.q=q;L.id=Date.now()%1e6|0;L.open=true;L.n=0;L.v=[];drawLive();say('請大家掃碼回答。'+q.t,'cheer');await push();poll()}
+async function ask(q){L.q=q;L.shown=false;L.id=Date.now()%1e6|0;L.open=true;L.n=0;L.v=[];drawLive();say('請大家掃碼回答。'+q.t,'cheer');await push();poll()}
 const push=()=>call({a:'set',key:L.key,s:L.s,q:'6-'+L.id,ans:L.q.a||'',text:pack(L.q),rev:!L.open,title:L.q.t+(L.q.o?'（'+L.q.o.join('／')+'）':''),left:0},3).then(r=>{if(r.err){L.bad=1;if(r.err==='key'){L.on=false;kept('leoLive',null);login('密碼不對，再打一次。')}}else L.bad=0;return r});
 let qrSVG='';async function qrBox(b){try{await lib(LIBS.qr);const q=qrcode(0,'M');q.addData(link());q.make();b.innerHTML=qrSVG=q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch{b.textContent='用右邊的網址'}}
 function drawLive(){const qr=el('div',{class:'qr'});if(qrSVG)qr.innerHTML=qrSVG;else qrBox(qr);const res=el('div',{id:'res'}),got=el('p',{class:'big',id:'got'});
   show('live',proj(el('h2',{text:L.q.t,style:'font-size:clamp(28px,3.2vw,48px)'}),el('div',{class:'join',style:'margin-top:18px'},el('div',{},qr,el('p',{class:'x',style:'overflow-wrap:anywhere;margin-top:8px',text:link().replace(/^https?:\/\//,'')}),el('p',{class:'soft'},el('small',{text:'掃碼，輸入座號就能回答。畫面上不會出現座號。'}))),el('div',{},got,res))));drawRes()}
-let seen='';function drawRes(){const g=$('got'),r=$('res');if(!g)return;g.textContent=(L.open?`收到 ${L.n} 份`:`停止作答，一共 ${L.n} 份`)+(L.bad?'（連線不穩，重試中）':'');const sig=JSON.stringify([L.v,L.open,L.id]);if(sig===seen&&r.childNodes.length)return;seen=sig;
-  if(L.q.o){const c=L.q.o.map(o=>(L.v.find(v=>v[0]===o)||[0,0])[1]),m=Math.max(1,...c),done=!L.open&&L.q.a;r.replaceChildren(el('div',{class:'bars'},L.q.o.map((o,i)=>el('div',{class:done&&o===L.q.a?'top':'',style:`grid-template-columns:min(45%,${Math.max(...L.q.o.map(x=>x.length))+1}em) minmax(0,1fr)`},el('span',{text:o}),el('span',{},el('i',{style:`width:${c[i]/m*70}%`}),c[i]+' 人')))),done&&L.q.w?el('p',{class:'big x',text:L.q.a+'。'+L.q.w}):'')}
+let seen='';function drawRes(){const g=$('got'),r=$('res');if(!g)return;g.textContent=(L.open?`收到 ${L.n} 份`:`停止作答，一共 ${L.n} 份`)+(L.bad?'（連線不穩，重試中）':'');const sig=JSON.stringify([L.v,L.open,L.id,L.shown]);if(sig===seen&&r.childNodes.length)return;seen=sig;
+  if(L.q.o){const c=L.q.o.map(o=>(L.v.find(v=>v[0]===o)||[0,0])[1]),m=Math.max(1,...c),done=!L.open&&L.q.a&&L.shown;r.replaceChildren(el('div',{class:'bars'},L.q.o.map((o,i)=>el('div',{class:done&&o===L.q.a?'top':'',style:`grid-template-columns:min(45%,${Math.max(...L.q.o.map(x=>x.length))+1}em) minmax(0,1fr)`},el('span',{text:o}),el('span',{},el('i',{style:`width:${c[i]/m*70}%`}),c[i]+' 人')))),done&&L.q.w?el('p',{class:'big x',text:L.q.a+'。'+L.q.w}):!L.open&&L.q.a&&!L.shown?el('p',{class:'big',text:'再想一下。要看答案就說「公布答案」。'}):'')}
   else cloud(r)}
 const words=v=>v.split(/[\s,，、。;；!！?？]+/).map(w=>w.trim().slice(0,14)).filter(Boolean).slice(0,6);
 function cloud(r){const f=new Map;L.v.forEach(([t,n])=>words(t).forEach(w=>f.set(w,(f.get(w)||0)+n)));const a=[...f].sort((x,y)=>y[1]-x[1]).slice(0,40),b=el('div',{class:'cloud'});r.replaceChildren(b);if(!a.length){b.append(el('p',{class:'soft',text:'大家寫的詞會出現在這裡。'}));return}
   const W=b.clientWidth,H=b.clientHeight,mx=a[0][1],used=[];a.forEach(([w,n],i)=>{const e=el('span',{text:w,title:'點一下拿掉',style:`font-size:${22+44*Math.sqrt(n/mx)*(n===1&&mx>1?.55:1)}px;color:${['#ffd95e','#f6f3e6','#8fd6f5'][i%3]};cursor:pointer`,onclick:()=>{L.v=L.v.filter(v=>!words(v[0]).includes(w));L.hide=(L.hide||[]).concat(w);e.remove()}});if((L.hide||[]).includes(w))return;b.append(e);const x0=e.offsetWidth,y0=e.offsetHeight;
     for(let t=0;t<1100;t++){const g=t*.22,x=W/2+Math.cos(g)*t*.34-x0/2,y=H/2+Math.sin(g)*t*.18-y0/2;if(x<0||y<0||x+x0>W||y+y0>H||used.some(u=>x<u[0]+u[2]+6&&x+x0+6>u[0]&&y<u[1]+u[3]+3&&y+y0+3>u[1]))continue;e.style.left=x+'px';e.style.top=y+'px';used.push([x,y,x0,y0]);return}e.remove()})}
 let pt=0;async function poll(){clearTimeout(pt);if(L.on&&L.q&&!document.hidden){const id=L.id,r=await call({a:'board',key:L.key});L.bad=!!r.err;if(!r.err&&r.q==='6-'+id&&id===L.id){L.n=r.n;L.v=r.v||[]}drawRes();if(game)game.live?.()}if(L.on&&L.q&&(L.open||mode==='live'))pt=setTimeout(poll,2500)}
-async function closeLive(){if(!L.on||!L.q)return say('現在沒有在作答。','oops');L.open=false;await push();const r=await call({a:'board',key:L.key});if(!r.err&&r.q==='6-'+L.id){L.n=r.n;L.v=r.v||[]}if(mode!=='live')drawLive();drawRes();const top=[...L.v].sort((a,b)=>b[1]-a[1])[0];say(`停止作答，收到 ${L.n} 份。`+(L.q.a?`答案是 ${L.q.a}。`:top&&L.q.o?`最多人選 ${top[0]}。`:''),'cheer')}
+async function closeLive(){if(!L.on||!L.q)return say('現在沒有在作答。','oops');L.open=false;await push();const r=await call({a:'board',key:L.key});if(!r.err&&r.q==='6-'+L.id){L.n=r.n;L.v=r.v||[]}if(mode!=='live')drawLive();drawRes();const top=[...L.v].sort((a,b)=>b[1]-a[1])[0];const ok=L.q.a?(L.v.find(v=>v[0]===L.q.a)||[0,0])[1]:0;say(`停止作答，收到 ${L.n} 份。`+(L.q.a?(ok&&ok===L.n?'全班都答對，太棒了！':ok?`有 ${ok} 人答對，很棒！其他人再想一下，等等公布答案。`:'再想一下，等等公布答案。'):top&&L.q.o?`最多人選 ${top[0]}。`:''),'cheer')}
+async function showAns(){if(L.open)await closeLive();stopTalk();L.shown=true;if(mode!=='live')drawLive();drawRes();const ok=(L.v.find(v=>v[0]===L.q.a)||[0,0])[1];say(`答案是 ${L.q.a}。${L.q.w||''}`+(ok?'答對的同學，給自己掌聲！':''),'cheer')}
 async function endLive(){if(!L.on)return say('現在沒有在互動。','oops');await call({a:'set',key:L.key,s:'',q:'',rev:true},3);L.on=false;L.q=null;kept('leoLive',null);home();say('互動結束了。學生的答案都在試算表裡。','cheer')}
 const teach=()=>{const u=location.href.split('#')[0]+'#t';show('list',proj(el('h2',{text:'看每位學生的回答'}),el('p',{class:'big',text:'用你的手機或另一台電腦打開：'}),el('p',{class:'big x',style:'overflow-wrap:anywhere',text:u.replace(/^https?:\/\//,'')}),el('p',{class:'say',text:'打老師密碼就看得到座號和答案。不要在投影的這台打開。'})));say('那一頁有座號，請在你自己的手機上看。','point')};
+
+/* 答對要稱讚；答錯先讓大家再想，不直接說答案 */
+const GOOD=['答對了，好厲害！','沒錯，你想得很清楚！','答對了，給自己掌聲！','就是這個，太棒了！','答對了，觀念很穩喔！'],AGAIN=['不對喔，再想一下。','還差一點，再想想看。','不是這個，沒關係，再試一次。'];
 
 /* ===== 遊戲 ===== */
 let game=null,team=0,score=[0,0],lastGame='';const TEAM=['黃隊','藍隊'];
@@ -328,19 +341,19 @@ const board=(...k)=>{const p=proj(el('div',{class:'score'},TEAM.map((n,i)=>el('s
 const opt=t=>{const m=digits(flat(t)).toUpperCase().match(/^(?:我|我們)?(?:選|答案是|是)?第?([1-4A-D])(?:個|號|選項|是對的)?$/);return m?/\d/.test(m[1])?+m[1]-1:'ABCD'.indexOf(m[1]):-1};
 const winner=()=>score[0]===score[1]?'平手，兩隊都很厲害。':TEAM[score[0]>score[1]?0:1]+'贏了！';
 function play(kind){if(!kind)kind=U&&U.n.startsWith('2-')&&U.v==='1b'?'treasure':U&&(U.v==='1b'&&U.n.startsWith('4-')||U.v==='1a'&&U.n==='1-1')?'bomb':'quiz';score=[0,0];team=0;lastGame=kind;({quiz,bomb,treasure})[kind]()}
-/* 搶答：答錯換另一隊答一次 */
+/* 搶答：答錯換另一隊，一直到答對，或老師說「公布答案」 */
 function quiz(){const own=U?U.q:UNITS.filter(u=>u.v===S.vol).flatMap(u=>u.q),near=U?UNITS.filter(u=>u.v===U.v&&u!==U&&u.n[0]===U.n[0]).flatMap(u=>u.q):[],qs=[...shuffle(own).slice(0,8),...shuffle(near)].slice(0,8);let i=-1,q,os,bad,tried,done;
   const draw=()=>board(el('p',{class:'soft',text:`第 ${i+1} 題，共 ${qs.length} 題`}),el('h2',{text:q.a,style:'font-size:clamp(32px,4vw,58px)'}),el('ol',{class:'opts'},os.map((o,k)=>el('li',{class:done&&k===q.k?'ok':bad.includes(k)?'no':''},el('b',{text:k+1}),o))),done?el('p',{class:'big x',style:'margin-top:.8em',text:q.w}):'');
   const next=()=>{if(++i>=qs.length)return over();const Q0=qs[i],o=shuffle(Q0.o.map((t,k)=>[t,k]));q={...Q0,k:o.findIndex(x=>x[1]===Q0.r)};os=o.map(x=>x[0]);bad=[];tried=0;done=false;draw();say(`${TEAM[team]}請回答。${q.a}`,'point');if(L.on)quizLive({t:q.a,o:os,a:os[q.k],w:q.w})};
   const end=()=>{done=true;draw();if(L.on){L.open=false;push()}},over=()=>{board(el('h2',{text:winner()}),el('p',{class:'big',text:'說「再來一局」，或「換一個遊戲」。'}));say(winner()+'再來一局嗎？','cheer');game={hear:()=>false,next:()=>play(lastGame),end:1}};
-  game={hear(t,peek){let k=opt(t);if(k<0)k=os.findIndex(o=>flat(o)===flat(t));if(k<0||k>=os.length||done)return false;if(peek)return true;if(k===q.k){score[team]++;const who=TEAM[team];end();say(`${who}答對了！${q.w}`,'cheer');team^=1}else{bad.push(k);team^=1;if(++tried<2){draw();say(`不對喔。換${TEAM[team]}。`,'oops')}else{end();say(`都不對。答案是第 ${q.k+1} 個。${q.w}`,'oops')}}return true},next:()=>{if(!done){end();say('答案是 '+os[q.k]+'。'+q.w,'point');team^=1}else next()},answer:()=>{if(!done){end();say('答案是 '+os[q.k]+'。'+q.w,'point');team^=1}},score:()=>`${TEAM[0]} ${score[0]} 分，${TEAM[1]} ${score[1]} 分。`};next()}
-async function quizLive(q){L.q=q;L.id=Date.now()%1e6|0;L.open=true;L.n=0;L.v=[];await push();poll()}
+  game={hear(t,peek){let k=opt(t);if(k<0)k=os.findIndex(o=>flat(o)===flat(t));if(k<0||k>=os.length||done)return false;if(peek)return true;if(k===q.k){score[team]++;const who=TEAM[team];end();say(`${who}${pick(GOOD)}${q.w}`,'cheer');team^=1}else if(bad.includes(k))say('這個猜過了，換一個。','oops');else{bad.push(k);team^=1;draw();say(`${pick(AGAIN)}換${TEAM[team]}。`,'oops')}return true},next:()=>{if(!done)team^=1;next()},answer:()=>{if(!done){end();say('答案是 '+os[q.k]+'。'+q.w,'point');team^=1}},score:()=>`${TEAM[0]} ${score[0]} 分，${TEAM[1]} ${score[1]} 分。`};next()}
+async function quizLive(q){L.q=q;L.shown=false;L.id=Date.now()%1e6|0;L.open=true;L.n=0;L.v=[];await push();poll()}
 /* 終極密碼：在數線上縮小範圍 */
 function bomb(){const key=1+Math.floor(Math.random()*100);let lo=0,hi=101,done=false,tries=[];const X=n=>20+n/101*960;
   const draw=()=>{const s=el('div');s.innerHTML=`<svg viewBox="0 0 1000 170" width="100%"><line x1="10" y1="90" x2="990" y2="90" stroke="#f6f3e6" stroke-width="4"/><rect x="${X(lo)}" y="76" width="${X(hi)-X(lo)}" height="28" fill="#8fd6f566"/>${[...new Set([1,100,...tries,...(done?[key]:[])])].map(n=>`<line x1="${X(n)}" y1="74" x2="${X(n)}" y2="106" stroke="${done&&n===key?'#ffd95e':'#f6f3e6'}" stroke-width="3"/><text x="${X(n)}" y="${done&&n===key?56:136}" text-anchor="middle" font-size="${done&&n===key?44:26}" fill="${done&&n===key?'#ffd95e':'#c9d6cb'}">${n}</text>`).join('')}</svg>`;
     board(el('h2',{text:done?`密碼是 ${key}`:`${lo} ＜ 密碼 ＜ ${hi}`}),s,el('p',{class:'big',text:done?'說「再來一局」。':`輪到${TEAM[team]}，說一個數字。`}))};
   game={hear(t,peek){const m=digits(flat(t)).match(/^(?:我|我們)?(?:猜|選|是)?(\d{1,3})(?:號)?$/);if(!m||done)return false;if(peek)return true;const n=+m[1];if(n<=lo||n>=hi){say(`要在 ${lo} 和 ${hi} 的中間。`,'oops');return true}
-    tries.push(n);if(n===key){done=true;score[team]++;draw();say(`猜中了！密碼就是 ${key}，${TEAM[team]}得一分。`,'cheer');team^=1;return true}n<key?lo=n:hi=n;team^=1;draw();say(`${n<key?'比 '+n+' 大':'比 '+n+' 小'}。換${TEAM[team]}。`,'talk');return true},next:()=>{if(done)bomb()},answer:()=>{done=true;draw();say(`密碼是 ${key}。`,'point')},score:()=>`${TEAM[0]} ${score[0]} 分，${TEAM[1]} ${score[1]} 分。`,again:()=>bomb()};draw();say(`我想了一個 1 到 100 的整數。${TEAM[team]}先猜。`,'cheer')}
+    tries.push(n);if(n===key){done=true;score[team]++;draw();say(`${pick(GOOD)}密碼就是 ${key}，${TEAM[team]}得一分。`,'cheer');team^=1;return true}n<key?lo=n:hi=n;team^=1;draw();say(`${n<key?'比 '+n+' 大':'比 '+n+' 小'}。換${TEAM[team]}。`,'talk');return true},next:()=>{if(done)bomb()},answer:()=>{done=true;draw();say(`密碼是 ${key}。`,'point')},score:()=>`${TEAM[0]} ${score[0]} 分，${TEAM[1]} ${score[1]} 分。`,again:()=>bomb()};draw();say(`我想了一個 1 到 100 的整數。${TEAM[team]}先猜。`,'cheer')}
 /* 尋寶：說坐標 */
 function treasure(){const g=[];while(g.length<4){const p=[Math.floor(Math.random()*11)-5,Math.floor(Math.random()*11)-5];if(!g.some(q=>Math.abs(q[0]-p[0])+Math.abs(q[1]-p[1])<3))g.push(p)}let dug=[],done=false,msg='';const U0=48,f=n=>String(n).replace('-','−');
   const draw=()=>{let s='';for(let n=-5;n<=5;n++)s+=`<line x1="${n*U0}" y1="-262" x2="${n*U0}" y2="262" stroke="#ffffff${n?'2e':''}" stroke-width="${n?1:3}"/><line x1="-262" y1="${n*U0}" x2="262" y2="${n*U0}" stroke="#ffffff${n?'2e':''}" stroke-width="${n?1:3}"/>`+(n?`<text x="${n*U0}" y="20" text-anchor="middle" font-size="16" fill="#ffd95e">${f(n)}</text><text x="-10" y="${-n*U0+6}" text-anchor="end" font-size="16" fill="#8fd6f5">${f(n)}</text>`:'');
@@ -355,12 +368,54 @@ let ck=0,bag=[];function clock(n){clearInterval(ck);const c=$('clock');if(!n){c.
 const secs=t=>{const d=digits(t.replace(/個?半分鐘?/g,'點五分').replace(/半分鐘/g,'三十秒').replace(/分半/g,'分三十秒'));let k=0,m;if(m=d.match(/(\d+(?:\.\d+)?)分/))k+=m[1]*60;if(m=d.match(/(\d+)秒/))k+=+m[1];return Math.min(3600,Math.round(k))};
 
 /* ===== 不會的事問 Claude（只有 Claude 網頁版，或後台填了金鑰時） ===== */
-let AI=null,canSearch=false,aiCtl=null;const chat=[];
-if(ART&&!STU&&!TEA){claude.use('sample').then(async f=>{AI=f;canSearch=!!(await f?.limits?.().catch(()=>null))?.webSearch}).catch(()=>{});claude.use('tts').then(t=>{tts=t}).catch(()=>{})}
-const RULES=['你是「利歐」，一隻陪國中生上數學課的小狗助教。老師在教室用語音跟你說話，你的回答會投影並唸出來。','用台灣的繁體中文口語回答，短句子，不說客套話，不用表情符號和 Markdown。','老師的話來自語音辨識，常有同音錯字，先猜真正的意思。','只說確定的事。不確定就說不確定，不要編造數字、年代、人名或新聞。算式先算清楚。','內容要適合 12 到 15 歲。不適合課堂的問題，溫和地說請找老師聊。不評論學生個人，不要求個資。','問到時事、新聞、最新的數字，一定要上網查，並附來源；查不到就說查不到。','只回傳一個 JSON：{"say":"要唸出來的話，80 字內","title":"投影的標題，12 字內","points":["重點，每點 24 字內，最多 5 點"],"src":["來源網址，最多 3 個"]}。只是閒聊時 title 留空字串、points 給空陣列。'].join('\n');
-async function askAI(q,news){aiCtl?.abort();const c=aiCtl=new AbortController;say('我想一下。','listen');const t=[{role:'user',content:RULES},...chat.slice(-4).flatMap(x=>[{role:'user',content:x[0]},{role:'assistant',content:x[1]}]),{role:'user',content:`現在時間：${new Date().toLocaleString('zh-TW')}\n正在上：${U?VOL[U.v]+' '+U.n+' '+U.t+'。重點：'+U.p.join('；'):'還沒選單元'}\n\n老師說：${q}`}];
-  let r;try{r=await AI.json(t,{cache:false,signal:c.signal,...(canSearch&&(news||/新聞|時事|最近|今天|最新|今年|現在/.test(q))?{webSearch:true}:{})})}catch(e){if(c.signal.aborted)return;return say({rate_limited:'你的 Claude 用量暫時到上限了，晚一點再試。',not_granted:'要先允許我使用 Claude。'}[e?.code]||'我沒想出來，再問一次。','oops')}
-  if(c.signal.aborted)return;const A=x=>Array.isArray(x)?x.map(String):[],line=String(r?.say||'').slice(0,300);chat.push([q.slice(0,200),line||'好']);if(r?.title){const src=A(r.src).filter(u=>/^https?:\/\//.test(u)).slice(0,3);show('ai',proj(el('h2',{text:String(r.title).slice(0,30)}),el('ul',{class:'pts'},A(r.points).slice(0,5).map(p=>el('li',{text:p.slice(0,60)}))),el('p',{class:'say'},'Claude（AI）整理的，請老師再確認。',src.length?'來源：':'',src.map((u,i)=>[i?'、':'',el('a',{href:u,target:'_blank',rel:'noopener',text:new URL(u).hostname.replace(/^www\./,'')})]))))}say(line||'好了。','talk')}
+let AI=null,canSearch=false,aiCtl=null,aiP=null,riddle=null;const chat=[];
+if(ART&&!STU&&!TEA){aiP=claude.use('sample').then(async f=>{canSearch=!!(await f?.limits?.().catch(()=>null))?.webSearch;return AI=f}).catch(()=>null);claude.use('tts').then(t=>{ttsC=tts=t}).catch(()=>{})}
+/* 公開網站：老師在自己的電腦輸入 Claude API 金鑰，利歐才會回答。金鑰只留在這台瀏覽器，直接送給 Anthropic，不經過別的地方 */
+const KEYN='leo-key',DAY=200;let KEY='';try{KEY=sessionStorage.getItem(KEYN)||localStorage.getItem(KEYN)||''}catch{}
+const setKey=(k,keep)=>{KEY=k;try{sessionStorage.removeItem(KEYN);localStorage.removeItem(KEYN);if(k)(keep?localStorage:sessionStorage).setItem(KEYN,k)}catch{}if(k){AI=byKey;canSearch=true}else{AI=null;canSearch=false}};
+const post=(b,signal)=>(window.LEO_AI||fetch)('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'x-api-key':KEY,'anthropic-version':'2023-06-01','content-type':'application/json','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify(b)});
+async function byKey(messages,o={}){const day=new Date().toDateString();let used=store('ai');if(!used||used[0]!==day)used=[day,0];if(used[1]>=DAY)throw{code:'cap'};store('ai',[day,used[1]+1]);
+  let msgs=messages,text='',sources=[];for(let k=0;k<3;k++){let r;try{r=await post({model:'claude-haiku-5-5',max_tokens:3000,messages:msgs,...(o.webSearch?{tools:[{type:'web_search_20250305',name:'web_search',max_uses:3,user_location:{type:'approximate',country:'TW',timezone:'Asia/Taipei'}}]}:{})},o.signal)}catch(e){throw o.signal?.aborted?e:{code:'net'}}
+    const d=await r.json().catch(()=>({}));if(!r.ok){const m=String(d?.error?.message||'');throw{code:r.status===401||r.status===403?'key':/credit|billing|balance/i.test(m)?'money':r.status===429?'rate_limited':r.status>=500?'busy':'bad',message:m}}
+    for(const b of d.content||[]){if(b.type==='text')text+=b.text;else if(b.type==='web_search_tool_result'&&Array.isArray(b.content))sources.push(...b.content.filter(x=>x.url).map(x=>({url:x.url,title:x.title})))}
+    if(d.stop_reason!=='pause_turn')break;msgs=[...msgs,{role:'assistant',content:d.content}]}return{text,sources}}
+if(!ART&&KEY)setKey(KEY,(()=>{try{return!!localStorage.getItem(KEYN)}catch{return false}})());
+const CAN=()=>ART||!!KEY;
+function keyPage(m=''){if(ART)return say('這一版不用金鑰，直接用你的 Claude。');const i=el('input',{type:'password',autocomplete:'off',spellcheck:false,'aria-label':'Claude API 金鑰',placeholder:'sk-ant-…'}),c=el('input',{type:'checkbox',id:'keep',style:'width:1.2em;height:1.2em;vertical-align:-.15em'}),e=el('p',{class:'big r',text:m});
+  show('key',proj(el('h2',{text:KEY?'金鑰已經放好了':'放入 Claude 金鑰'}),el('form',{class:'chalk',onsubmit:async v=>{v.preventDefault();const k=i.value.trim();if(!/^sk-ant-\S{20,}$/.test(k)){e.textContent='這不像 Claude 的金鑰，開頭應該是 sk-ant-。';return}e.textContent='試試看能不能用…';const keep=c.checked;setKey(k,keep);i.value='';
+    try{await byKey([{role:'user',content:'只回答：好'}],{});try{history.replaceState(null,'',location.pathname)}catch{}home();say('接好了，問我什麼都可以。','cheer')}catch(x){setKey('');e.textContent=ERR[x?.code]||'沒有接上，再試一次。'}}},i,el('button',{text:'放好'})),
+    el('p',{style:'margin-top:.7em'},el('label',{},c,' 記在這台電腦（只有你自己用的電腦才勾）')),e,el('p',{class:'say',text:'金鑰等於付款密碼，投影的時候不要輸入。沒有勾選的話，關掉瀏覽器就會忘記。'}),KEY&&el('p',{class:'say'},el('button',{style:'background:none;border:2px solid;padding:.2em 1em;cursor:pointer',text:'把金鑰拿掉',onclick:()=>{setKey('');keyPage('拿掉了。')}}))));if(!KEY)i.focus()}
+const ERR={rate_limited:'問得太快或用量到上限了，晚一點再試。',not_granted:'要先按允許，我才能用 Claude 回答。',key:'金鑰不能用，檢查一下有沒有貼完整。',money:'帳戶裡沒有額度了，要到 Claude Console 儲值。',net:'連不上網路，再問一次。',busy:'現在太多人在問，等一下再試。',cap:`今天已經問了 ${DAY} 次，先休息，明天再問。`};
+/* 上課網址：claude.ai 那版直接讀 Notion，公開網站用 links.js */
+let NL=null;const NBASE=()=>{const o={};for(const k in LINKS)o[k]=LINKS[k].map(x=>[...x]);return o};
+function readNotion(md){const V={'一上':'1a','一下':'1b','二上':'2a','二下':'2b','三上':'3a','三下':'3b'},out={};let v='',k='';for(const l of String(md).split('\n')){let m;const plain=l.replace(/<[^>]+>/g,'');if(m=plain.match(/^##\s*\[?([一二三][上下])\]?(?:\((https:[^)]+)\))?/)){v=V[m[1]];k='';if(m[2])out[v]=[['雲端資料夾',m[2]]];continue}if(/^##/.test(l)){k=v='';continue}if(v&&(m=plain.match(/^\s*(\d-\d)\s/))){k=v+m[1];continue}
+    if(k&&/^\s*-/.test(l)){const u=(l.match(/\]\((https:[^)]+)\)/)||l.match(/url="(https:[^"]+)"/)||[])[1];if(u)(out[k]||=[]).push([l.replace(/<mention[^>]*>.*?<\/mention>/g,'').replace(/<[^>]+>/g,'').replace(/^\s*-\s*/,'').replace(/\[?https?:\S+/g,'').replace(/[（(][^）)]*[）)]/g,'').trim()||'連結',u])}}return out}
+async function notion(){if(NL)return NL;if(ART)try{const m=await Promise.race([claude.use('mcp'),sleep(15000)]);if(m){const r=await m.callTool('Notion','notion-fetch',{id:NOTION,instructions_version:'0.0.6'}),p=r?.payload,x=typeof p==='string'?p:p?.text||(r?.result?.content||[]).map(c=>c.text||'').join('\n');let md=x;try{md=JSON.parse(x).text||x}catch{}const o=readNotion(md);if(Object.keys(o).length)return NL=o}}catch(e){console.warn('notion',e?.code||e)}return NBASE()}
+let shown=[];const open1=i=>{const x=shown[i];if(!x)return say(`只有 ${shown.length} 個。`,'oops');let w=null;if(!ART)try{w=window.open(x[1],'_blank');if(w)w.opener=null}catch{}say(w?'打開了。':ART?'點一下黑板上的那一行，就會打開。':'瀏覽器擋住了新分頁，點黑板上的那一行就會開。',w?'cheer':'point')};
+async function links(u,word=''){show('links',proj(el('p',{class:'big',text:'正在找你的上課網址…'})));act('point');const D=await notion();if(mode!=='links')return;const own=u?D[u.v+u.n]||[]:[];let title='國中數學上課網址';
+  if(u){title=VOL[u.v]+' '+u.n+' '+u.t;shown=own.length?own:[...(D[u.v]||[])]}else shown=[['整個 Notion 頁面',NOTION],...UNITS.filter(x=>x.v===S.vol&&D[x.v+x.n]).map(x=>[`${x.n} ${x.t}`,D[x.v+x.n][0][1]]),...(D[S.vol]||[])];
+  if(u&&!shown.length)shown=[['整個 Notion 頁面',NOTION]];
+  show('links',proj(el('h2',{text:title}),el('ol',{class:'pts',style:'list-style:none'},shown.map((x,i)=>el('li',{},el('span',{class:'soft',text:(i+1)+'　'}),el('a',{href:x[1],target:'_blank',rel:'noopener',text:x[0]})))),el('p',{class:'say',text:u&&!own.length?'這個單元在 Notion 裡還沒有網址。':ART?'點一下就會打開。':'說「第二個」，或點一下就會打開。'})));
+  const hit=word?shown.findIndex(x=>x[0].includes(word)):-1;if(u&&own.length===1)open1(0);else if(hit>=0)open1(hit);else{waitFor(12000);say(u&&!own.length?'這個單元還沒有放網址。':ART?'找到了，點一下就會打開。':'要開第幾個？','point')}}
+/* 問答版：聽起來是在問問題、要笑話或新聞，就直接問 Claude，不當成口令 */
+const NEWS=/新聞|時事|最近|今天|昨天|最新|今年|現在|天氣|氣溫|地震|颱風|比賽|冠軍/;
+const isAsk=raw=>{const t=flat(raw).replace(NAME,'');return CAN()&&!(!ART&&/^(看|查)?(一下)?(最近|現在)?的?(地震|氣溫)$/.test(t))&&want!=='ask'&&mode!=='game'&&/笑話|謎語|猜謎|冷知識|為什麼|為何|怎麼會|怎麼辦|誰|哪|多少|嗎$|呢$|是不是|有沒有|可不可以|能不能|新聞|時事|天氣|氣溫|地震|舉.*例|生活中|什麼用|差在|不一樣|幫我想|說說看|你覺得|推薦|[?？]/.test(t)&&!/倒數|抽.*(號|人|籤)|教我|指令|畫|示範|出.{0,3}題|發問|問大家|聽得到|數學史|說重點|再說|簡報|檔案|學生|沒交|文字雲|聲音|notion|網址|公布答案|看答案/i.test(t)};
+const RULES=['你是「利歐」，一隻陪國中生上數學課的柴犬小助教，是電腦程式。老師在教室跟你說話，你的回答會投影給全班看並唸出來。','用台灣的繁體中文口語回答，短句子，不說客套話，不用表情符號和 Markdown。','老師的話可能來自語音辨識，常有同音錯字，先猜真正的意思。','什麼都可以問，不限數學。只說確定的事；不確定就說不確定，不要編造數字、年代、人名或新聞。算式先算清楚。','內容要適合 12 到 15 歲。不適合課堂的問題，溫和地說請找老師聊。不評論學生個人，不要求個資。政治爭議只說各方怎麼說，不選邊。','笑話要乾淨、國中生聽得懂，不嘲笑任何人。講笑話或謎語時，say 只說前半句的問題，請大家猜猜看，絕對不要說出謎底；謎底放在 ans，wait 設成 true。','你問全班問題時也一樣：不要說答案，答案和一句解釋放在 ans，wait 設成 true，points 裡也不能透露答案。','有同學回答你問的問題時：答對了，就具體稱讚他哪裡想得好，再簡短說明，wait 設成 false。答錯或只對一半，就溫和地說再想一下，給一個小提示，不要說出答案，wait 保持 true，ans 照舊。只有老師說公布答案時才說答案。','問到時事、新聞、最新的數字，一定要上網查，說出媒體和日期；查不到就說查不到。老師要跟課程有關的時事時，優先挑一則台灣的、真的、適合課堂的，避開選舉和政黨，說它用到什麼數學，再問全班一個小問題。避開血腥和災難細節。','最後只輸出一個 JSON，前後不要有別的字：{"say":"要唸出來的話，120 字內","title":"投影的標題，12 字內","points":["重點，每點 30 字內，最多 5 點"],"src":["你這次真的用到的那幾篇的完整網址，最多 2 個，沒上網查就給空陣列"],"wait":false,"ans":""}。如果有人問你是不是 AI，要老實說你是電腦程式。只是閒聊或笑話時，title 留空字串、points 給空陣列。'].join('\n');
+const unJson=t=>{const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a>=0&&b>a)try{return JSON.parse(t.slice(a,b+1))}catch{}return{say:t.replace(/[{}"*#]/g,'').replace(/\b(say|title|points)\b\s*:?/g,'').trim().slice(0,200)}};
+async function askAI(q,news){aiCtl?.abort();const c=aiCtl=new AbortController,look=news||NEWS.test(q);caption(look?'我上網查查看，等我一下。':'我想一下。');act('think');$('leo').dataset.s='listen';ears();
+  const hold=setInterval(()=>{if(c.signal.aborted)return clearInterval(hold);awake=0;caption(look?'還在查，快好了。':'還在想，快好了。')},7000),stop=()=>clearInterval(hold);
+  if(!AI&&aiP)await Promise.race([aiP,sleep(20000)]);if(c.signal.aborted)return stop();if(!AI){stop();return say('這裡接不到 Claude。要在 claude.ai 登入你的帳號再打開。','oops')}
+  const t=[{role:'user',content:RULES},{role:'assistant',content:'知道了。'},...chat.slice(-4).flatMap(x=>[{role:'user',content:x[0]},{role:'assistant',content:x[1]}]),{role:'user',content:`現在時間：${new Date().toLocaleString('zh-TW')}\n正在上：${U?VOL[U.v]+' '+U.n+' '+U.t+'。重點：'+U.p.join('；'):'還沒選單元'}\n\n${riddle?`你剛剛問全班：${riddle.q}\n答案是（還沒公布）：${riddle.ans}\n下面這句可能是同學的回答。\n\n`:''}老師或同學說：${q}`}];
+  let r;try{r=await AI(t,{cache:false,signal:c.signal,...(canSearch&&look?{webSearch:true}:{})})}catch(e){stop();if(c.signal.aborted)return;if(e?.code==='key'){setKey('');return keyPage(ERR.key)}return say(ERR[e?.code]||'我沒想出來，再問一次。','oops')}
+  stop();if(c.signal.aborted)return;const o=unJson(String(r?.text||'')),A=x=>Array.isArray(x)?x.map(String):[],word=String(o.say||'').slice(0,320),found=(r.sources||[]).filter(u=>/^https?:\/\//.test(u?.url)),key=u=>String(u).replace(/^https?:\/\/(www\.|m\.)?/,'').replace(/[?#].*$/,'').replace(/\/$/,'').toLowerCase();
+  /* 只列牠說有用到、搜尋結果裡也真的有的那幾篇 */
+  const src=[...new Map(A(o.src).map(x=>found.find(u=>key(u.url)===key(x))).filter(Boolean).map(u=>[u.url,u])).values()].slice(0,2);chat.push([q.slice(0,200),word||'好']);const had=!!riddle;riddle=o.wait&&o.ans?{q:word,ans:String(o.ans).slice(0,200)}:null;
+  const site=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return'連結'}};
+  if(o.title||found.length)show('ai',proj(el('h2',{text:String(o.title||'查到的').slice(0,30)}),el('ul',{class:'pts'},A(o.points).slice(0,5).map(p=>el('li',{text:p.slice(0,70)}))),el('p',{class:'say'},src.length?'來源：':found.length?'這次沒有對得上的來源，先不要當真。':'',src.flatMap((u,i)=>[i?'、':'',el('a',{href:u.url,target:'_blank',rel:'noopener',text:(u.title||'').slice(0,24)||site(u.url)}),`（${site(u.url)}）`]))));
+  else show('ai',proj(el('p',{class:'big',text:word})));
+  if(riddle)waitFor(20000);say(word||'好了。',had&&!riddle||/笑話|謎/.test(q)?'cheer':'talk')}
+function tellAns(){const a=riddle.ans;riddle=null;show('ai',proj(el('p',{class:'big x',text:a})));say('答案是，'+a,'cheer')}
+const CMD=/^(請|幫我)?(介紹|畫|教我|打開|開啟|回黑板|出.{0,3}題|玩|抽|倒數|關|換|選|下一|上一|再說|安靜|停|大聲|小聲|說慢|說快|數學史|示範|公布|看答案)/;
 /* 沒有 Claude 的時候，查維基百科 */
 async function wiki(q){say('我查查看。','listen');try{const s=await getJ('https://zh.wikipedia.org/w/api.php?'+Q({action:'query',list:'search',srsearch:q,srlimit:1})),t=s.query.search[0]?.title;if(!t)throw 0;const d=await getJ('https://zh.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(t),{headers:{'accept-language':'zh-TW'}}),x=String(d.extract||'').replace(/（[^）]{0,80}）|\([^)]{0,80}\)/g,'').split(/(?<=。)/).slice(0,2).join('').slice(0,150);if(!x)throw 0;
     const fig=el('figure');show('wiki',proj(el('div',{class:'two'},el('div',{},el('h2',{text:d.title}),el('p',{class:'big',style:'margin-top:.6em',text:x}),el('p',{class:'say',text:'資料來源：維基百科，請老師再確認。'})),fig)));photo('w:'+t,'',fig);say(x,'talk');$('bub').hidden=true}catch{say('這個我不會，也查不到。','oops')}}
@@ -375,6 +430,12 @@ function help(){show('help',proj(el('h2',{text:'可以跟利歐說'}),el('ul',{c
 /* 回傳要做的事；peek 只看聽不聽得懂 */
 function route(raw,peek){const t=flat(raw).replace(NAME,''),d=digits(t),c=t.replace(OPEN,'');let m;const u=()=>findUnit(raw);
   if(!t)return null;
+  if(riddle&&want!=='ask'){if(/公布答案|看答案|揭曉|^答案(是什麼|呢)?$|不知道|猜不到|想不到|放棄/.test(t))return tellAns;if(!CMD.test(t))return()=>askAI(raw.replace(NAME,'').replace(/^[，,\s]+/,''))}
+  if((mode==='voices'||mode==='links')&&(m=d.match(/^(?:打?開|選|要)?第?(\d+)(?:個|種|號)?$/)))return()=>mode==='voices'?useVoice(m[1]-1):open1(m[1]-1);
+  if(/金鑰/.test(t))return()=>keyPage();
+  if(L.on&&L.q&&L.q.a&&mode!=='game'&&/公布答案|看答案|答案是什麼/.test(t))return showAns;
+  if(want!=='ask'&&(/notion|上課(的)?(網址|網頁|連結)|雲端(資料夾|硬碟)|教學網頁/i.test(t)||/^(打開|開啟|開)/.test(t)&&!/簡報|投影片|geogebra|檔案|互動|作答|麥克風|聲音|第.{1,3}份/i.test(t)&&u())){const x=u();return()=>{if(x){S.vol=x.v;save()}else if(volOf(t)){S.vol=volOf(t);save()}return links(x,(t.match(/作答|說明|口令|問claude|投影|教室|開課|雲端/i)||[])[0])}}
+  if(isAsk(raw))return()=>askAI(raw.replace(NAME,'').replace(/^[，,\s]+/,''));
   /* 學指令：放在畫圖前面，「教我畫圓」是要教，不是只畫 */
   if(want!=='ask'&&mode!=='game'){if(/^(下一課|下一個指令|學下一個)$/.test(t)||mode==='ggb'&&li2>=0&&/^下一個$/.test(t))return()=>nextLesson(1);if(/^(上一課|上一個指令)$/.test(t))return()=>nextLesson(-1);if(/n次方|x\^n$/i.test(t.replace(/的/g,''))&&!/介紹/.test(t))return()=>ggb(LESSONS.find(l=>l.k==='n次方'));
     if(mode==='lessons'&&(m=d.match(/^第?(\d+)(?:個|課|條)?$/))&&LESSONS[m[1]-1])return()=>ggb(LESSONS[m[1]-1]);
@@ -393,7 +454,7 @@ function route(raw,peek){const t=flat(raw).replace(NAME,''),d=digits(t),c=t.repl
   if(/靜音|不要出聲/.test(t))return()=>{stopTalk();S.voice=false;save();say('好，我不出聲。')};if(/^(出聲|說話|開聲音)/.test(c))return()=>{S.voice=true;save();say('好，我會說出來。')};
   if(/大聲/.test(t))return()=>{S.loud=Math.min(1,S.loud+.25);S.voice=true;save();say(S.loud===1?'這是最大聲了，再大要調電腦。':'好，大聲一點。')};if(/小聲/.test(t))return()=>{S.loud=Math.max(.25,S.loud-.25);save();say('好，小聲一點。')};
   if(/慢一?點|太快/.test(t))return()=>{S.rate=Math.max(.6,S.rate-.15);save();say('好，我說慢一點。')};if(/快一?點|太慢/.test(t))return()=>{S.rate=Math.min(1.5,S.rate+.15);save();say('好，我說快一點。')};
-  if(/換.*聲音/.test(t))return()=>{const a=zh();if(a.length<2)return say('這台電腦只有一種中文聲音。','oops');S.vname=a[(a.findIndex(v=>v.name===(S.vname||a[0].name))+1)%a.length].name;best=0;save();say('換成這個聲音，好聽嗎？')};
+  if(/(換|選|改|挑|試).*聲音|聲音(模板|樣板|種類)|(哪些|幾種)聲音/.test(t))return voices;
   if(/再說一(次|遍)|重複/.test(t))return()=>{const s=lastSay;say(s||'還沒說過話。')};
   if(/回(到)?(黑板|首頁|主畫面)|收起來|關掉|結束(簡報|遊戲)|不玩了/.test(t))return()=>{game=null;reveal=null;now();home();say('好。')};
   if(/全螢幕/.test(t))return()=>say('全螢幕要按鍵盤的 F11，瀏覽器不讓我用說的。','point');
@@ -442,7 +503,7 @@ function route(raw,peek){const t=flat(raw).replace(NAME,''),d=digits(t),c=t.repl
   if(volOf(t)&&t.length<8)return()=>{S.vol=volOf(t);save();listUnits()};
   return null}
 function run(raw){asked=false;raw=fix(raw);lastRun=raw;awake=Date.now()+9000;after=9000;stopTalk();const f=route(raw);if(f){Promise.resolve(f()).catch(e=>{console.warn(e);say('出了一點問題，再說一次。','oops')});return}
-  const q=raw.replace(NAME,'').replace(/^[，,\s]+/,'');if(AI)return askAI(q);const m=flat(q).match(/^(?:請|幫我|再)*(?:介紹|說明|解釋|什麼是|查一?下?|告訴我)(?:一下)?(.{2,16})$/)||flat(q).match(/^(.{2,12})(?:是什麼|是誰|的意思)$/);if(m)return wiki(m[1]);
+  const q=raw.replace(NAME,'').replace(/^[，,\s]+/,'');if(CAN())return askAI(q);const m=flat(q).match(/^(?:請|幫我|再)*(?:介紹|說明|解釋|什麼是|查一?下?|告訴我)(?:一下)?(.{2,16})$/)||flat(q).match(/^(.{2,12})(?:是什麼|是誰|的意思)$/);if(m)return wiki(m[1]);
   waitFor(9000);say(`我聽到「${q.slice(0,24)}」，這個我不會。說「你會什麼」可以看清單。`,'oops','這個我不會，再說一次好嗎？')}
 
 /* ===== 學生手機 ===== */
@@ -470,6 +531,6 @@ function teacher(){document.body.classList.add('page');const B=$('tea');B.hidden
 /* 網站更新後，瀏覽器可能還留著舊的頁面：開啟時看一下有沒有新版，有就換過去 */
 if(!ART&&location.protocol==='https:'){const mine=+(document.querySelector('script[src*="app.js?v="]')?.src.match(/v=(\d+)/)||[])[1]||0;if(mine)fetch(location.pathname+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(h=>{const n=+(h.match(/app\.js\?v=(\d+)/)||[])[1]||0;if(n>mine&&kept('leoVer')!==n){kept('leoVer',n);location.replace(location.pathname+'?v='+n+HASH)}}).catch(()=>{})}
 if(!STU&&!TEA&&!ART&&(location.protocol==='https:'||window.LEO_PRE))setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>loadG().catch(()=>{})),2500);
-if(STU)student();else if(TEA)teacher();else{now();home();if(HASH==='#g')ggb(null,true);if(store('mic')&&SR)hear();ears();if(SR&&store('mic')&&navigator.userActivation&&!navigator.userActivation.hasBeenActive){mute=true;ears()}}
+if(STU)student();else if(TEA)teacher();else{now();home();if(HASH==='#g')ggb(null,true);if(HASH==='#k')keyPage();if(store('mic')&&SR)hear();ears();if(SR&&store('mic')&&navigator.userActivation&&!navigator.userActivation.hasBeenActive){mute=true;ears()}}
 window.LEO={run,heard,S,L,get mode(){return mode},get U(){return U},get game(){return game},get pages(){return pages},findUnit,route,take,get last(){return lastSay},get G(){return G},get awake(){return awake},get rec(){return rec},guess,heard,echo};
 }
