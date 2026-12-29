@@ -57,10 +57,10 @@ figcaption{margin-top:12px;text-align:center}figcaption small{display:block;colo
 form.chalk{display:flex;flex-wrap:wrap;gap:12px;margin-top:1em}form.chalk input{flex:0 1 320px;background:var(--deep);border:2px solid var(--soft);padding:8px 14px;border-radius:4px;font-size:28px}form.chalk button{background:var(--ink);color:#19362e;border:0;border-radius:4px;padding:8px 24px;font-weight:700;cursor:pointer}
 /* 利歐 */
 #pet{position:absolute;right:16px;bottom:6px;width:200px;z-index:5;touch-action:none}body.wide #pet{width:108px}
-#leo{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer}#leo svg{display:block;width:100%;overflow:visible;filter:drop-shadow(12px 9px 5px #0d231c88)}#leo svg *{transform-box:view-box}
+#leo{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer}#leo svg{display:block;width:100%;overflow:visible}#leo svg *{transform-box:view-box}
 #leo .bob{transform-origin:120px 226px;animation:bob 3s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-5px)}}
 #leo .tail{transform-origin:160px 196px;animation:wag .8s ease-in-out infinite alternate}@keyframes wag{from{transform:rotate(-8deg)}to{transform:rotate(14deg)}}
-#leo .lid{transform-origin:120px 99px;animation:blink 5.3s infinite}@keyframes blink{0%,95%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+#leo .lid{transform-origin:120px 99px;}#leo.wink .lid{transform:scaleY(.1)}#leo[data-s=idle] .bob,#leo[data-s=idle] .tail,#leo[data-s=listen] .bob{animation:none}
 #leo .head{transform-origin:120px 152px}#leo .eL{transform-origin:90px 66px}#leo .eR{transform-origin:156px 62px}#leo .paw{transform-origin:136px 182px}#leo .head,#leo .eL,#leo .eR,#leo .paw{transition:transform .22s ease-out}
 #leo .open,#leo .joy{display:none}#leo .open{transform-origin:120px 131px}
 #leo[data-s=talk] .open,#leo[data-s=cheer] .open{display:block}#leo[data-s=talk] .open{animation:say .3s steps(2) infinite alternate}@keyframes say{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
@@ -109,5 +109,5 @@ body.page{overflow:auto;font-size:20px}body.page #room{display:none}
 <input id="file" type="file" multiple hidden accept=".pdf,.pptx,.docx,.xlsx,.xls,.csv,.tsv,.txt,.md,image/*">
 </div>
 <section id="stu" hidden></section><section id="tea" hidden></section>
-<script src="units.js?v=12"></script><script src="extra.js"></script><script src="lessons.js"></script><script src="app.js"></script>
+<script src="units.js?v=13"></script><script src="extra.js?v=13"></script><script src="lessons.js?v=13"></script><script src="sound.js?v=13"></script><script src="app.js?v=13"></script>
 </body></html>
