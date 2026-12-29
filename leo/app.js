@@ -51,7 +51,7 @@ function speak(read,plan=best){const id=++hush,parts=spoken(read).match(/[^。�
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,mute=false,awake=0,after=0,asked=false,earBad='';
 const NAME=/[利里力李莉立麗理禮黎離裡裏栗璃俐粒]\s*[歐毆鷗奧偶嘔]|\b(?:leo|rio|lio|li ?o)\b|^\s*(?:嘿|嗨|欸|喂)?[，,\s]*(?:理由|里由|雷歐|淚歐|旅歐|綠歐|溜歐|劉歐|小狗)/i;
 const waitFor=ms=>{asked=true;after=ms;awake=Date.now()+ms+(S.voice?20000:0)};
-function ears(){$('ear').textContent=earBad||(!SR?'按鍵盤打字跟我說':!rec?'點我一下，我就開始聽':mute&&!navigator.userActivation?.hasBeenActive?'點我一下，我才能出聲':talking?'':Date.now()<awake?'請說':'叫「利歐」')}
+function ears(){$('ear').textContent=earBad||(!SR?'打字跟我說':!rec?'點我一下，我就開始聽':mute&&!navigator.userActivation?.hasBeenActive?'點我一下，我才能出聲':talking?'':Date.now()<awake?'請說':'叫「利歐」')}
 setInterval(()=>{if(!STU&&!TEA){ears();if(!talking&&/listen|idle/.test($('leo').dataset.s))$('leo').dataset.s=rec&&Date.now()<awake?'listen':'idle'}},900);
 function hear(){if(rec||!SR)return;const r=new SR;r.lang='zh-TW';r.continuous=true;r.interimResults=true;r.maxAlternatives=4;let dead=false;earBad='';
   r.onresult=e=>{let part='';for(let k=e.resultIndex;k<e.results.length;k++){const q=e.results[k];if(!q.isFinal){part+=q[0].transcript;continue}heard([...Array(q.length).keys()].map(n=>q[n].transcript.trim()).filter(Boolean))}
@@ -70,10 +70,9 @@ function heard(alts){const nd=alts.find(a=>NAME.test(a));if(talking){const cut=n
 $('leo').onclick=()=>{if(waiting){const w=waiting;waiting='';if(SR&&!rec)hear();awake=Date.now()+12000;speak(w);return}stopTalk();if(SR&&!rec)hear();waitFor(12000);if(!SR){openLine();return}say(pick(['在，請說。','我在，怎麼了？']),'listen')};
 addEventListener('pointerup',e=>{if(waiting&&!e.target.closest('#leo')){const w=waiting;waiting='';setTimeout(()=>speak(w),60)}});
 
-/* 打字也可以：直接按鍵盤，下面會出現一行 */
-const openLine=(c='')=>{const l=$('line');l.hidden=false;l.value=c;l.focus()};
-$('line').onkeydown=e=>{if(e.key==='Escape'||e.key==='Enter'&&!e.isComposing){const v=e.target.value.trim();e.target.hidden=true;e.target.value='';if(e.key==='Enter'&&v)run(v.replace(NAME,'').replace(/^[，,\s]+/,'')||'你好');e.stopPropagation()}};
-$('line').onblur=e=>{if(!e.target.value)e.target.hidden=true};
+/* 打字也可以：利歐旁邊那條線。直接按鍵盤也會跳到那裡 */
+const openLine=(c='')=>{const l=$('line');if(c)l.value=c;l.focus()};
+$('line').onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'){e.target.value='';e.target.blur()}else if(e.key==='Enter'&&!e.isComposing){const v=e.target.value.trim();e.target.value='';e.target.blur();if(v)run(v.replace(NAME,'').replace(/^[，,\s]+/,'')||'你好')}};
 if(!STU&&!TEA)addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName)||e.target.closest?.('#ggb')||e.ctrlKey||e.metaKey||e.altKey)return;
   if(['ArrowRight','PageDown'].includes(e.key)){e.preventDefault();step(1,true)}else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();step(-1,true)}
   else if(e.key.length===1&&e.key!==' '||e.key==='Process')openLine()});
