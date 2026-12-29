@@ -32,7 +32,7 @@ let hush=0,talking=false,lastSay='',hideT=0,held=[],best=0,waiting='',tts=null;
 const zh=()=>{const k=v=>(/TW/i.test(v.lang)?4:/CN/i.test(v.lang)?1:0)+(/natural|online|neural/i.test(v.name)?3:/google/i.test(v.name)?2:0);return(window.speechSynthesis?.getVoices()||[]).filter(v=>/^zh/i.test(v.lang)&&!/HK|yue/i.test(v.lang)).sort((a,b)=>k(b)-k(a))};window.speechSynthesis?.getVoices();
 const sup={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁻':'負','ⁿ':'n','ᵐ':'m'};
 const spoken=s=>s.replace(/[⁰¹²³⁴-⁹⁻ⁿᵐ]+/g,m=>{const t=[...m].map(c=>sup[c]||'').join('');return t==='2'?'平方':t+'次方'}).replace(/(\d+)\s*\/\s*(\d+)/g,'$2分之$1').replace(/(\d|\)|[a-z])\s*−/g,'$1減').replace(/−/g,'負').replace(/＋/g,'加').replace(/＝/g,'等於').replace(/×/g,'乘').replace(/÷/g,'除以').replace(/√/g,'根號').replace(/＞/g,'大於').replace(/＜/g,'小於').replace(/≥/g,'大於等於').replace(/≤/g,'小於等於').replace(/∠/g,'角').replace(/°/g,'度').replace(/[｜|]/g,'').replace(/\(\s*([^(),]+),\s*([^(),]+)\)/g,'$1，$2').replace(/[「」《》]/g,'');
-function stopTalk(){if(talking)talkEnd=Date.now();hush++;talking=false;waiting='';window.speechSynthesis?.cancel();tts?.stop?.()}
+function stopTalk(){if(talking)talkEnd=Date.now();hush++;talking=false;waiting='';window.speechSynthesis?.cancel();tts?.stop?.();gate()}
 /* 利歐說的話放在最下面，像字幕一樣一次一句，不蓋到黑板 */
 let lines=[],li=0,capT=0;
 function line(k){clearTimeout(capT);clearTimeout(hideT);if(k>=lines.length)return;li=k;const b=$('bub'),t=lines[k];b.textContent=t;const ms=Math.max(2600,t.length*300);if(k<lines.length-1)capT=setTimeout(()=>line(k+1),ms*(S.voice?2:1));else hideT=setTimeout(()=>b.hidden=true,ms+3500)}
@@ -40,11 +40,12 @@ function caption(t){lines=t.match(/[^。！？!?]+[。！？!?]*/g)||[t];$('bub'
 const fit=b=>{let f=26;b.style.fontSize=f+'px';while(f>13&&(b.scrollHeight>b.clientHeight+1||b.scrollWidth>b.clientWidth+1))b.style.fontSize=--f+'px'};
 new MutationObserver(m=>new Set(m.map(x=>x.target.closest?.('#bub,#ggbsay')).filter(Boolean)).forEach(b=>b.hidden||fit(b))).observe($('room'),{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
 function say(t,mood='talk',read=t){lastSay=read;caption(t);act(mood);if(S.voice&&!STU)speak(read);ears()}
-function rest(id){if(hush!==id)return;talking=false;talkEnd=Date.now();if(after){awake=Date.now()+after;after=0}act(Date.now()<awake?'listen':'idle');ears()}
+function rest(id){if(hush!==id)return;talking=false;talkEnd=Date.now();gate();if(after){awake=Date.now()+after;after=0}act(Date.now()<awake?'listen':'idle');ears()}
 function speak(read,plan=best){const id=++hush,parts=spoken(read).match(/[^。！？!?]+[。！？!?]*/g)||[];if(!parts.length)return;talking=true;clearTimeout(speak.g);clearTimeout(speak.w);
-  if(tts){speak.g=setTimeout(()=>rest(id),4000+read.length*450);tts.speak(parts.join('')).catch(()=>{}).finally(()=>setTimeout(()=>rest(id),350));return}
+  if(tts){gate();speak.g=setTimeout(()=>rest(id),4000+read.length*450);tts.speak(parts.join('')).catch(()=>{}).finally(()=>setTimeout(()=>rest(id),350));return}
   if(!window.speechSynthesis){talking=false;return}
   if(navigator.userActivation&&!navigator.userActivation.hasBeenActive){waiting=read;talking=false;return}
+  gate();
   const v=[()=>zh().find(v=>v.name===S.vname)||zh()[0],()=>zh().find(v=>v.localService&&!/online/i.test(v.name)),()=>null][plan]();let begun=false,over=false;
   const again=()=>{if(hush!==id||over)return;over=true;plan<2?speak(read,plan+1):rest(id)};speak.g=setTimeout(()=>rest(id),4000+read.length*450);
   held=parts.map((p,k)=>{const u=new SpeechSynthesisUtterance(p);u.lang=v?v.lang:'zh-TW';if(v)u.voice=v;u.rate=S.rate;u.volume=S.loud;if(!plan)u.pitch=/[？?]/.test(p)?1.12:1.05;
@@ -59,7 +60,7 @@ const NAME=/[利里力李莉立麗理禮黎離裡裏栗璃俐粒]\s*[歐毆鷗�
 const waitFor=ms=>{asked=true;after=ms;awake=Date.now()+ms+(S.voice?20000:0)};
 const put=(e,t)=>{if(e.textContent!==t)e.textContent=t};
 function ears(){put($('ear'),earBad||(!SR?'打字跟我說':!rec?'點我一下，我就開始聽':mute&&!navigator.userActivation?.hasBeenActive?'點我一下，我才能出聲':talking?'':Date.now()<awake?'請說':'叫「利歐」，或按空白鍵'))}
-setInterval(()=>{if(!STU&&!TEA){ears();if(!talking&&/listen|idle/.test($('leo').dataset.s)){const m=rec&&Date.now()<awake?'listen':'idle';if($('leo').dataset.s!==m)$('leo').dataset.s=m}}},900);
+setInterval(()=>{if(!STU&&!TEA){gate();ears();if(!talking&&/listen|idle/.test($('leo').dataset.s)){const m=rec&&Date.now()<awake?'listen':'idle';if($('leo').dataset.s!==m)$('leo').dataset.s=m}}},900);
 /* 眨眼用計時器，不用一直跑動畫 */
 if(!STU&&!TEA)setInterval(()=>{if(document.hidden)return;$('leo').classList.add('wink');setTimeout(()=>$('leo').classList.remove('wink'),130)},5300);
 function hear(){if(rec||!SR)return;const r=new SR;r.lang='zh-TW';r.continuous=true;r.interimResults=true;r.maxAlternatives=4;let dead=false;earBad='';
@@ -71,11 +72,13 @@ function hear(){if(rec||!SR)return;const r=new SR;r.lang='zh-TW';r.continuous=tr
     if(!part)return;if(talking){if(NAME.test(part)&&!NAME.test(lastSay)&&!echo(part))stopTalk();else return}
     if(last>=0&&done[last]===undefined&&!(own[last]&&echo(part))){clearTimeout(wait);const f=flat(part);wait=setTimeout(()=>{if(rec===r&&heard([part.trim()],true))done[last]=f},/畫|[xyＸＹ]|加|減|平方|次方|等於|分|秒/i.test(f)?1100:600)}
     if(Date.now()<awake||NAME.test(part)){$('bub').className='cap hear';put($('bub'),part+'…');$('bub').hidden=false;clearTimeout(capT);clearTimeout(hideT);hideT=setTimeout(()=>$('bub').hidden=true,4000);if(Date.now()<awake)awake=Math.max(awake,Date.now()+4000)}};
-  r.onstart=()=>{done={};own={}};
+  r.onstart=()=>{r.live=true;done={};own={};if(talking)gate()};
   r.onerror=e=>{const m={'not-allowed':ART?'請按「允許」，再點我一下':'麥克風沒開，按網址列左邊允許','service-not-allowed':'這個瀏覽器不能聽，請用 Edge','audio-capture':'找不到麥克風','network':'聽你說話要有網路'}[e.error];if(m){earBad=m;if(e.error!=='network')dead=true}};
-  r.onend=()=>{if(rec!==r)return;if(dead){rec=null;ears();return}const go=()=>{if(rec===r&&!document.hidden)try{r.start()}catch{setTimeout(go,300)}};setTimeout(go,60)};
-  try{r.start();rec=r;store('mic',1)}catch{}ears()}
-document.addEventListener('visibilitychange',()=>{if(rec)try{document.hidden?rec.abort():rec.start()}catch{}});
+  r.onend=()=>{r.live=false;if(talking)clearTimeout(wait);if(rec!==r)return;if(dead){rec=null;ears();return}if(!talking)setTimeout(gate,60)};
+  rec=r;store('mic',1);gate();ears()}
+/* 牠說話的時候不收音，說完才再聽，就不會聽到自己。要打斷牠：點牠、按空白鍵或打字 */
+function gate(){const r=rec;if(!r)return;try{if(talking||document.hidden){if(r.live!==false)r.abort()}else if(!r.live)r.start()}catch{}}
+document.addEventListener('visibilitychange',gate);
 /* 關掉麥克風：真的停止收音，下次開網頁也不會自己打開。關了就聽不到，要點牠、按空白鍵或打字才會再開 */
 function micOff(){const r=rec;rec=null;store('mic',0);awake=0;after=0;asked=false;try{r?.abort()}catch{}say(r?'麥克風關了。要我聽，就點我一下，或按空白鍵。':'麥克風本來就關著。');ears()}
 /* 這些短口令不用先叫名字，整句剛好是這幾個字才算 */
