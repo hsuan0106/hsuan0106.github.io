@@ -1,6 +1,6 @@
 /* 利歐闖關：共用的存檔、換裝、音效、送作答 */
 const LEO=(()=>{
-  const URL_='https://script.google.com/macros/s/AKfycbyj5rfCSuO0OqzUXLzJ51NkGHd5rGnCJL66DIeJyWWogb8XIFB4zsCmvk4vU7EYd0jR9Q/exec';
+  const URL_='https://script.google.com/macros/s/AKfycbz-yR3HFtP7EndeTi2TrFHtYsf4H_2ocdhIkOsNieBprFOENB1j5113WTgIBvyif5SAMQ/exec';
   const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
   const D={b:0,own:[],on:{},u:{},day:{d:'',n:0,got:0},snd:1,...get('leoGame',{})};
   const today=()=>{const z=new Date;return z.getFullYear()+'-'+(z.getMonth()+1)+'-'+z.getDate()};
