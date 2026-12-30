@@ -743,10 +743,13 @@ const D='零一二三四五六七八九';
 const bigN=v=>{let n=0,sec=0,d=0,last=1;for(const c of v.replace(/兩/g,'二')){const k='零一二三四五六七八九'.indexOf(c);if(k>=0){d=k;if(!k)last=1;continue}const u={十:10,百:100,千:1000,萬:10000}[c];if(u===10000){n+=(sec+d||1)*u;sec=0}else sec+=(d||1)*u;d=0;last=u}return String(n+sec+(d?d*(last>=100?last/10:1):0))};
 const digits=s=>s.replace(/[零一二兩三四五六七八九十]*[百千萬][零一二兩三四五六七八九十百千萬]*(?!分之)/g,bigN).replace(/兩/g,'二').replace(/[零一二三四五六七八九]?十[一二三四五六七八九]?/g,m=>{const[a,b]=m.split('十');return String((a?D.indexOf(a):1)*10+(b?D.indexOf(b):0))}).replace(/[零一二三四五六七八九]/g,c=>D.indexOf(c)).replace(/(\d)\s*點\s*(\d)/g,'$1.$2').replace(/([½⅓⅔¼¾])/g,(m,c,i,a)=>(/\d/.test(a[i-1]||'')?'又':'')+{'½':'1/2','⅓':'1/3','⅔':'2/3','¼':'1/4','¾':'3/4'}[c]).replace(/(\d+)\s*分之\s*(\d+)/g,'$2/$1').replace(/(\d)\s*又\s*(\d+\/)/g,'$1又$2').replace(/[負−－]\s*/g,'-');
 let clock=0,end=0,total=0,upAt=0,held2=0;
+/* 倒數提醒：2 分鐘以內剩 30 秒、超過 2 分鐘剩 1 分鐘 */
+function warnT(k){let e=document.getElementById('warnT');if(!e){const s=document.createElement('style');s.textContent='#warnT{position:fixed;left:50%;top:14vh;transform:translateX(-50%);z-index:70;background:#ffd95e;color:#19362e;font-weight:700;font-size:clamp(34px,6vw,76px);line-height:1.2;padding:10px 34px;border-radius:6px;box-shadow:0 6px 20px #0b1f17aa;white-space:nowrap;pointer-events:none;animation:wt .5s ease-out 3}#warnT[hidden]{display:none}@keyframes wt{50%{transform:translateX(-50%) scale(1.08)}}';document.head.append(s);e=document.createElement('div');e.id='warnT';e.setAttribute('role','alert');document.body.append(e)}
+  e.hidden=true;void e.offsetWidth;e.textContent=k===60?'剩 1 分鐘':'剩 30 秒';e.hidden=false;clearTimeout(e.t);e.t=setTimeout(()=>e.hidden=true,6000)}
 /* 倒數：投影和學生手機都用這個；結束只提醒，不會自動停止作答 */
 function showClock(until,fresh){clearInterval(clock);clock=0;end=until;const c=$('clock');c.className=fresh?'start':'';
   total=Math.round((until-Date.now())/1000);upAt=0;held2=0;const told={};
-  const tick=()=>{const k=Math.max(0,Math.ceil((end-Date.now())/1000));c.hidden=false;if(!STU)for(const[n,min,w]of[[60,110,'剩一分鐘。'],[10,25,'剩十秒。']])if(k===n&&total>=min&&!told[n]){told[n]=1;if(!talking)talk(w)}
+  const tick=()=>{const k=Math.max(0,Math.ceil((end-Date.now())/1000));c.hidden=false;const wn=total>120?60:30;if(k===wn&&total>wn&&!told[wn]){told[wn]=1;warnT(wn);if(!STU){beep([988,988],.25);setTimeout(()=>talk(wn===60?'剩下一分鐘。':'剩下三十秒。'),500)}}if(!STU&&k===10&&total>=25&&!told[10]){told[10]=1;if(!talking)talk('剩十秒。')}
     c.textContent=k?Math.floor(k/60)+':'+String(k%60).padStart(2,'0'):'時間到';
     if(k<=10&&k)c.className='hurry';if(!k){clearInterval(clock);clock=0;end=0;c.className='over';btn();if(!STU){beep();talk('時間到！')}}};
   clock=setInterval(tick,200);tick();btn()}
@@ -1018,6 +1021,7 @@ const pickOne=a=>a[Math.floor(Math.random()*a.length)];
 function more(raw,t,d){let m;const yes=(a,b)=>{talk(a,b);return true};
   if(/口令|你會什麼|會做什麼|可以說什麼|能做什麼/.test(t)){helpList();return true}
   if(/(測試|檢查).*聲音|聲音.*(測試|檢查)|沒有?聲音|聽不到/.test(t)){soundTest();return true}
+  if(/小黑板/.test(t)&&window.BB){if(/擦|清/.test(t)){BB.clear();return yes('擦乾淨了。')}const v=!/關|收|不用/.test(t);BB.show(v);return yes(v?'小黑板打開了。':'小黑板收起來了。')}
   if(/(大家|同學|各位|全班|請).*安靜|安靜.*(聽|看)/.test(t)){beep([660,660],.25);return yes('請安靜，眼睛看黑板。')}
   if(/摸摸|摸頭|摸牠|摸你|拍拍(你|牠|頭|利歐)|好乖|真乖|乖(狗|乖|喔)/.test(t)){petIt(true);return true}
   if(/拍手|掌聲|好棒|很棒|太棒|厲害|答對了|鼓勵/.test(t)){beep([523,659,784,1047],.13);const w=pickOne(['太棒了！','答得真好！','給他拍拍手！','厲害喔！']);talk(w);leo('cheer');return true}
@@ -1357,5 +1361,51 @@ const start=d=>{let o=d&&d.S;try{o=o||JSON.parse(localStorage.getItem('yingyong1
 if(STU)student();else if(TEA)teacher();else if(PLAY){window.PL={S,$,lens,names,fresh,leo,submit,full,plain:plain,base:'../',v:null,get shown(){return shown}};for(const n of['leo','play']){const z=document.createElement('script');z.async=false;z.src='../math/'+n+'.js?3';document.body.append(z)}}else{start({});sameVoice();best=S.plan||0;poll();if(S.mic&&SR)startMic();else mic();if(S.mic&&navigator.userActivation&&!navigator.userActivation.hasBeenActive){waiting='好，聲音開了。';badge()}}
 }
 </script>
+<!--小黑板--><script>
+/* 小黑板：學生可以在上面算。只留在這台機器上，不會送出去 */
+(()=>{if(/^#t/.test(location.hash)||window.BB)return;
+const C=['#f6f3e6','#ffd95e','#8fd6f5','#ff9d8a'],N=['白','黃','藍','紅'];
+const st=document.createElement('style');st.textContent=`
+#bbo{font:inherit;font-size:20px}#bbo.fx{position:fixed;left:12px;bottom:12px;z-index:6;min-height:48px;padding:6px 16px;border:2px solid #f6f3e6;border-radius:4px;background:#8a5a33;color:#fff;font-weight:700;cursor:pointer;box-shadow:0 3px 8px #0b1f1788}
+#bbo.tp{bottom:auto;top:12px;left:16px;min-height:44px}
+#bb{position:fixed;left:0;right:0;bottom:0;height:54vh;height:54dvh;z-index:60;display:flex;flex-direction:column;background:#19362e;border-top:8px solid #8a5a33;color:#f6f3e6;box-shadow:0 -6px 18px #0b1f1799;font-size:18px}
+#bb[hidden]{display:none}#bb.big{height:100vh;height:100dvh}
+#bbt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 10px;background:#8a5a33}
+#bbt button{font:inherit;min-height:44px;min-width:44px;padding:2px 12px;margin:0;border:2px solid transparent;border-radius:4px;background:none;color:#fff;cursor:pointer;flex:0 0 auto!important;width:auto}
+#bbt button:hover{background:#ffffff26}#bbt button[aria-pressed=true]{border-color:#fff;background:#ffffff33}#bbt button:focus-visible{outline:3px solid #ffd95e;outline-offset:1px}
+#bbt .c{padding:0;display:grid;place-items:center}#bbt .c i{width:24px;height:24px;border-radius:50%;border:2px solid #0b1f17}#bbt .sp{flex:1}
+#bbw{position:relative;flex:1;min-height:0;touch-action:none;cursor:crosshair;overscroll-behavior:contain;user-select:none;-webkit-user-select:none}#bbw canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#bbw.g{background-image:linear-gradient(#ffffff1c 1px,transparent 1px),linear-gradient(90deg,#ffffff1c 1px,transparent 1px);background-size:32px 32px}
+body.bbon{padding-bottom:54vh!important}
+@media(min-width:701px){#bb:not(.big){left:auto;width:min(760px,62vw);height:62vh;border-left:8px solid #8a5a33}#bb.lf:not(.big){left:0;right:auto;border-left:0;border-right:8px solid #8a5a33}body.bbon{padding-bottom:0!important}}
+@media(max-width:700px){#bbt [data-a=side]{display:none}#bbt{gap:2px;padding:4px 6px}#bbt button{padding:2px 8px;font-size:17px}#bbt .sp{display:none}}`;
+document.head.append(st);
+const o=document.createElement('button');o.id='bbo';o.type='button';o.textContent='小黑板';o.setAttribute('aria-expanded','false');
+const f=document.querySelector('header #full'),side=/^#[sp]/.test(location.hash)||!f;if(side){o.className=document.querySelector('header')?'fx':'fx tp';document.body.append(o)}else f.before(o);
+const p=document.createElement('section');p.id='bb';p.hidden=true;p.setAttribute('aria-label','小黑板');
+p.innerHTML=`<div id="bbt" role="toolbar" aria-label="小黑板工具">${C.map((c,i)=>`<button type="button" class="c" data-c="${i}" aria-label="${N[i]}色粉筆" aria-pressed="${!i}"><i style="background:${c}"></i></button>`).join('')}<button type="button" data-a="era" aria-pressed="false">板擦</button><button type="button" data-a="undo">復原</button><button type="button" data-a="clr">清空</button><button type="button" data-a="grid" aria-pressed="false">格線</button><span class="sp"></span><button type="button" data-a="side">換邊</button><button type="button" data-a="big">放大</button><button type="button" data-a="x">關閉</button></div><div id="bbw"><canvas></canvas></div>`;
+document.body.append(p);
+const w=p.querySelector('#bbw'),cv=p.querySelector('canvas'),g=cv.getContext('2d'),B=a=>p.querySelector(`[data-a="${a}"]`);
+let L=[],bin=null,cur=null,pid=null,col=0,era=false,pen=false;
+const line=s=>{g.globalCompositeOperation=s.e?'destination-out':'source-over';g.strokeStyle=g.fillStyle=s.e?'#000':C[s.c];g.lineWidth=s.e?34:3.4;g.lineCap=g.lineJoin='round';const q=s.p;g.beginPath();if(q.length<2){g.arc(q[0][0],q[0][1],g.lineWidth/2,0,7);g.fill();return}
+  g.moveTo(q[0][0],q[0][1]);for(let i=1;i<q.length-1;i++)g.quadraticCurveTo(q[i][0],q[i][1],(q[i][0]+q[i+1][0])/2,(q[i][1]+q[i+1][1])/2);g.lineTo(q.at(-1)[0],q.at(-1)[1]);g.stroke()};
+const draw=()=>{const r=w.getBoundingClientRect(),d=Math.min(3,window.devicePixelRatio||1),W=Math.round(r.width*d),H=Math.round(r.height*d);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,r.width,r.height);L.forEach(line);if(cur)line(cur)};
+let raf=0;const soon=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})};
+const at=e=>{const r=w.getBoundingClientRect();return[Math.round((e.clientX-r.left)*10)/10,Math.round((e.clientY-r.top)*10)/10]};
+w.addEventListener('pointerdown',e=>{if(e.pointerType==='pen')pen=true;if(pid!==null||e.button>0||pen&&e.pointerType==='touch')return;e.preventDefault();pid=e.pointerId;try{w.setPointerCapture(pid)}catch{}cur={c:col,e:era,p:[at(e)]};soon()});
+w.addEventListener('pointermove',e=>{if(e.pointerId!==pid||!cur)return;e.preventDefault();for(const z of e.getCoalescedEvents?.()||[])cur.p.push(at(z));cur.p.push(at(e));soon()});
+const up=e=>{if(e.pointerId!==pid)return;if(cur){L.push(cur);bin=null}cur=null;pid=null;soon()};w.addEventListener('pointerup',up);w.addEventListener('pointercancel',up);
+const tool=()=>{p.querySelectorAll('.c').forEach((b,i)=>b.setAttribute('aria-pressed',!era&&i===col));B('era').setAttribute('aria-pressed',era)};
+const show=v=>{p.hidden=!v;o.setAttribute('aria-expanded',v);if(side)o.hidden=v;document.body.classList.toggle('bbon',v);if(v){draw()}else{big(false);o.focus({preventScroll:true})}};
+const big=v=>{p.classList.toggle('big',v);B('big').textContent=v?'縮小':'放大';soon()};
+const clear=()=>{if(L.length){bin=L;L=[]}soon()};
+o.onclick=()=>show(p.hidden);
+p.querySelector('#bbt').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c){col=+b.dataset.c;era=false;tool();return}const a=b.dataset.a;
+  if(a==='era'){era=!era;tool()}else if(a==='undo'){if(!L.length&&bin){L=bin;bin=null}else L.pop();soon()}else if(a==='clr')clear();else if(a==='grid')b.setAttribute('aria-pressed',w.classList.toggle('g'));else if(a==='side')p.classList.toggle('lf');else if(a==='big')big(!p.classList.contains('big'));else show(false)};
+p.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')show(false)});p.addEventListener('pointerdown',e=>e.stopPropagation());
+new ResizeObserver(()=>{if(!p.hidden)soon()}).observe(w);
+window.BB={show,clear,get open(){return !p.hidden},get n(){return L.length},undo:()=>B('undo').click()};
+})();
+</script><!--/小黑板-->
 </body>
 </html>
