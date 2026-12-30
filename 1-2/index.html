@@ -166,7 +166,7 @@ const API='https://script.google.com/macros/s/AKfycbyj5rfCSuO0OqzUXLzJ51NkGHd5rG
 /* ▲ 只要改這一行 */
 {
 const ART=!!window.claude?.use;if(ART)document.documentElement.classList.add('art');
-const STU=/^#s\d*$/.test(location.hash),ROOM=+location.hash.slice(2)||1,TEA=location.hash==='#t';addEventListener('hashchange',()=>location.reload());
+const STU=/^#s\d*$/.test(location.hash),ROOM=+location.hash.slice(2)||1,TEA=location.hash==='#t',PLAY=/^#p/.test(location.hash);addEventListener('hashchange',()=>location.reload());
 const $=i=>document.getElementById(i),B=$('board');
 /* 分數計算：全部用整數算，不會有小數誤差 */
 const gcd=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b)[a,b]=[b,a%b];return a||1},lcm=(a,b)=>Math.abs(a/gcd(a,b)*b);
@@ -319,7 +319,7 @@ const names=['比收據','是不是解','代入消去','加減消去','解密碼
 const lens=[shops.length,chks.length,subsQ.length,adds.length,0,says.length,0,0];
 let S={tab:0,i:[0,0,0,0,0,0,0,0],free:'',fn:0,own:null,on:0,cnt:0,score:[0,0,0,0],votes:says.map(()=>[0,0]),lock:null};
 let ans=null,shown=false,msg='',step=0,inp=['',''],mix=null,cut=false,asEq=false,tidyBy='';
-const save=()=>{if(!STU&&!TEA)try{localStorage.setItem('lianli1',JSON.stringify(S))}catch{}};
+const save=()=>{if(!STU&&!TEA&&!PLAY)try{localStorage.setItem('lianli1',JSON.stringify(S))}catch{}};
 const rnd=n=>Math.floor(Math.random()*n),nz=(a,b)=>{let v=0;while(!v)v=a+rnd(b-a+1);return v};
 const mkEq=(a,b,c)=>`${a===1?'':a===-1?'-':a}x${b<0?'-':'+'}${Math.abs(b)===1?'':Math.abs(b)}y=${c}`;
 const newLock=()=>{let e,x,y;do{x=nz(-6,9);y=nz(-6,9);const a=nz(1,3),b=nz(-3,3),c=nz(1,3),d=nz(-3,3);e=a*d-b*c&&[mkEq(a,b,a*x+b*y),mkEq(c,d,c*x+d*y)]}while(!e);return{e,log:[],turn:0,open:0,pts:S.lock?.pts||[0,0]}};
@@ -459,7 +459,7 @@ const nowVoice=()=>allZh().find(v=>v.name===S.vname)||zhVoices()[0];
 const inside=()=>allZh().find(v=>v.localService&&!/online/i.test(v.name));
 let hush=0;
 let hold=null;
-function talk(t,read=t){if(hold){hold.push([t,read]);return}lastSay=read;clearTimeout(quiet);$('words').className='';$('words').innerHTML=pretty(esc(t));$('bub').hidden=false;
+function talk(t,read=t){if(PLAY)return;if(hold){hold.push([t,read]);return}lastSay=read;clearTimeout(quiet);$('words').className='';$('words').innerHTML=pretty(esc(t));$('bub').hidden=false;
   if($('menu').hidden)quiet=setTimeout(()=>$('bub').hidden=true,6000);
   if(!STU&&voiceOn&&window.speechSynthesis){sayIt(read)}}
 /* 出聲：點過畫面才准出聲；線上聲音沒反應就改用電腦內建的聲音 */
@@ -1011,7 +1011,7 @@ $('tell').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){e.preventDefa
 
 /* ===== 學生作答 ===== */
 const ready=!ART&&/^https?:/.test(API);
-async function call(o,tries=1){for(let k=0;;k++){try{const r=await fetch(API,{method:'POST',body:JSON.stringify(o)});return await r.json()}catch(x){if(k>=tries-1)return{err:'net'};await new Promise(r=>setTimeout(r,600+Math.random()*1500))}}}
+async function call(o,tries=1){if(PLAY){PL.v=o.v;return new Promise(()=>{})}for(let k=0;;k++){try{const r=await fetch(API,{method:'POST',body:JSON.stringify(o)});return await r.json()}catch(x){if(k>=tries-1)return{err:'net'};await new Promise(r=>setTimeout(r,600+Math.random()*1500))}}}
 const kept=(k,v)=>{try{if(v===undefined)return JSON.parse(sessionStorage.getItem(k));sessionStorage.setItem(k,JSON.stringify(v))}catch{return null}};
 const L={on:false,c:1,s:'',key:'',n:0,v:[],q:'',show:false,hid:new Set(),bad:false};
 /* 題號一律用「6-活動.第幾題」，這樣後台不用改 */
@@ -1228,7 +1228,7 @@ const GG=(()=>{
 const start=d=>{let o=d&&d.S;try{o=o||JSON.parse(localStorage.getItem('lianli1'))}catch{}
   if(!o)try{const z=JSON.parse(localStorage.getItem('zuobiao1'));if(z)for(const k of['vname','rate','vol','plan','mic'])if(z[k]!==undefined)S[k]=z[k]}catch{}
   if(o&&o.i)S={...S,...o};if(S.own?.k==='e')S.own=null;for(const k of[0,1,2,3,5])S.i[k]=Math.max(0,Math.min(lens[k]-1,S.i[k]|0));while(S.i.length<8)S.i.push(0);S.cnt=Math.max(S.cnt||0,S.fn||0,S.on||0);const k=kept('leoLive12');if(S.sec){$('tmin').value=Math.floor(S.sec/60);$('tsec').value=S.sec%60}if(ready&&k&&k.key)Object.assign(L,{on:true,c:k.c||1,s:k.s,key:k.key});if(!S.lock)S.lock=newLock();if(d&&d.max)$('max').value=d.max;teams();fresh()};
-if(STU)student();else if(TEA)teacher();else{start({});sameVoice();best=S.plan||0;poll();if(S.mic&&SR)startMic();else mic();if(S.mic&&navigator.userActivation&&!navigator.userActivation.hasBeenActive){waiting='好，聲音開了。';badge()}}
+if(STU)student();else if(TEA)teacher();else if(PLAY){window.PL={S,$,lens,names,fresh,leo,submit,full,plain:plain,base:'../',v:null,get shown(){return shown}};for(const n of['leo','play']){const z=document.createElement('script');z.async=false;z.src='../math/'+n+'.js?1';document.body.append(z)}}else{start({});sameVoice();best=S.plan||0;poll();if(S.mic&&SR)startMic();else mic();if(S.mic&&navigator.userActivation&&!navigator.userActivation.hasBeenActive){waiting='好，聲音開了。';badge()}}
 }
 </script>
 </body>

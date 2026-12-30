@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>老師看練習</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--ink:#22352e;--soft:#5b6b63;--line:#d3dad3;--ok:#1f6b45;--no:#b03a2b;--bg:#fbfaf4;--head:#21443a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+main{max-width:1080px;margin:auto;padding:20px 16px 60px}
+h1{font-size:26px;margin:0}h2{font-size:21px;margin:30px 0 8px}p{margin:6px 0}
+button,input,select{font:inherit;color:inherit;min-height:44px;padding:4px 14px;border:1.5px solid #8a9a90;border-radius:4px;background:#fff}
+button{cursor:pointer}button:hover{background:#eef2ec}button.main{background:var(--head);color:#fff;border-color:var(--head)}
+:focus-visible{outline:3px solid #d99a00;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+.er{color:var(--no)}.soft{color:var(--soft)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}thead th{background:var(--head);color:#fff;font-weight:600;white-space:nowrap}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}thead th.n{text-align:right}
+tr.p{cursor:pointer}tr.p:hover{background:#eef2ec}tr.p button{border:0;background:none;padding:0 6px;font-weight:700;text-decoration:underline;min-height:32px}
+.ok{color:var(--ok);font-weight:700}.no{color:var(--no);font-weight:700}
+td.q{min-width:220px;overflow-wrap:anywhere}td.v{overflow-wrap:anywhere}td.w{white-space:nowrap}
+</style>
+</head>
+<body><main id="m"></main>
+<script src="../leo.js?1"></script>
+<script>
+const m=document.getElementById('m'),$=i=>document.getElementById(i),esc=s=>String(s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+let key='',days=7,R=null,who=0,unit='';
+const ss={get(){try{return sessionStorage.getItem('leoTP')||''}catch{return''}},set(v){try{sessionStorage.setItem('leoTP',v)}catch{}}};
+const tm=t=>new Date(t).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+function form(e=''){m.innerHTML=`<h1>老師看練習</h1><p>這一頁有座號，不要投影出來。</p><form id="f" class="row"><label for="k">老師密碼</label><input id="k" type="password" autocomplete="current-password"><button class="main">看練習</button></form><p class="er" role="alert">${e}</p><p class="soft">密碼就是試算表「設定」裡那一班的密碼。</p>`;$('f').onsubmit=v=>{v.preventDefault();key=$('k').value.trim();if(key)load()}}
+async function load(){m.setAttribute('aria-busy','true');const b=m.querySelector('button.main');if(b)b.textContent='讀取中…';const r=await LEO.call({a:'pracs',key,days});m.removeAttribute('aria-busy');
+  if(r.err==='key')return form('密碼不對。');if(r.err==='bad')return form('後台還是舊版，請先照說明更新試算表的程式。');if(r.err)return R?draw('連線中斷，請再按一次「重新整理」。'):form('連不上後台，請再試一次。');ss.set(key);R=r;draw()}
+function draw(e=''){const U=[...new Set(R.rows.map(x=>x.u))].sort(),X=R.rows.filter(x=>!unit||x.u===unit),S={};
+  X.forEach(x=>{const s=S[x.no]=S[x.no]||{n:0,f:0,ok:0,t:0,u:''};s.n++;if(x.n===1){s.f++;s.ok+=x.ok&&!x.h?1:0}if(x.t>=s.t){s.t=x.t;s.u=x.u}});
+  const Q={};X.filter(x=>x.n===1).forEach(x=>{const q=Q[x.u+'|'+x.a+'|'+x.q]=Q[x.u+'|'+x.a+'|'+x.q]||{x,n:0,no:0,v:{}};q.n++;if(!x.ok){q.no++;q.v[x.v]=(q.v[x.v]||0)+1}});
+  const hard=Object.values(Q).filter(q=>q.no>1).sort((a,b)=>b.no-a.no||b.no/b.n-a.no/a.n).slice(0,10),nos=Object.keys(S).map(Number).sort((a,b)=>a-b);
+  const L=who?X.filter(x=>x.no===who).sort((a,b)=>b.t-a.t):[];
+  m.innerHTML=`<h1>${esc(R.cls)}：學生練習</h1><p class="soft">這一頁有座號，不要投影出來。</p>
+  <div class="row"><label for="d">看多久</label><select id="d">${[[1,'最近 1 天'],[7,'最近 7 天'],[30,'最近 30 天'],[180,'最近半年']].map(([v,t])=>`<option value="${v}" ${v===days?'selected':''}>${t}</option>`).join('')}</select><label for="u">單元</label><select id="u"><option value="">全部單元</option>${U.map(u=>`<option ${u===unit?'selected':''}>${esc(u)}</option>`).join('')}</select><button id="re">重新整理</button><button id="out">換一班</button></div><p class="er" role="alert">${e}</p>
+  ${!X.length?'<p>這段時間還沒有學生練習。</p>':who?`<div class="row"><button id="bk">回到全班</button></div><h2>${who} 號的作答（${L.length} 筆）</h2><div class="scroll"><table><thead><tr><th>時間</th><th>單元</th><th>題目</th><th>學生的答案</th><th>對錯</th></tr></thead><tbody>${L.slice(0,300).map(x=>`<tr><td class="w">${tm(x.t)}</td><td>${esc(x.u)}<br><span class="soft">${esc(x.a)}</span></td><td class="q">${esc(x.q)}</td><td class="v">${esc(x.v)}</td><td class="w"><span class="${x.ok?'ok':'no'}">${x.ok?'對':'錯'}</span>${x.n>1?` <span class="soft">第 ${x.n} 次</span>`:''}${x.h?'<br><span class="soft">看過步驟</span>':''}</td></tr>`).join('')}</tbody></table></div>`
+  :`<h2>每位學生</h2><div class="scroll"><table><thead><tr><th>座號</th><th class="n">做了幾題</th><th class="n">第一次就答對</th><th>最近練習</th></tr></thead><tbody>${nos.map(n=>{const s=S[n];return`<tr class="p" data-n="${n}"><td><button>${n} 號</button></td><td class="n">${s.f}</td><td class="n">${s.f?Math.round(s.ok/s.f*100)+'%':'—'}</td><td>${tm(s.t)}　<span class="soft">${esc(s.u)}</span></td></tr>`}).join('')}</tbody></table></div><p class="soft">點座號，看他寫的每一題。</p>
+  ${hard.length?`<h2>最多人答錯的題目</h2><div class="scroll"><table><thead><tr><th>題目</th><th class="n">答錯</th><th>常見的錯誤答案</th></tr></thead><tbody>${hard.map(q=>`<tr><td class="q">${esc(q.x.q)}<br><span class="soft">${esc(q.x.u)}　${esc(q.x.a)}</span></td><td class="n">${q.no} / ${q.n} 次</td><td class="v">${Object.entries(q.v).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([v,c])=>esc(v)+(c>1?`（${c} 次）`:'')).join('、')}</td></tr>`).join('')}</tbody></table></div>`:''}`}`;
+  $('d').onchange=v=>{days=+v.target.value;load()};$('u').onchange=v=>{unit=v.target.value;draw()};$('re').onclick=()=>{$('re').textContent='讀取中…';load()};$('out').onclick=()=>{key='';ss.set('');R=null;who=0;unit='';form()};if($('bk'))$('bk').onclick=()=>{who=0;draw()};
+  m.querySelectorAll('tr.p').forEach(t=>t.onclick=()=>{who=+t.dataset.n;draw();scrollTo(0,0)})}
+key=ss.get();key?load():form();
+</script></body></html>
