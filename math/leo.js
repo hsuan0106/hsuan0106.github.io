@@ -28,15 +28,21 @@ const LEO=(()=>{
   const call=async o=>{try{const r=await fetch(URL_,{method:'POST',body:JSON.stringify(o)});return await r.json()}catch{return{err:'net'}}};
   let busy=0,timer=0,state='';const see=[];
   const tell=s=>{state=s;see.forEach(f=>f(s))};
-  async function flush(){clearTimeout(timer);const m=me(),Q=get('leoQ',[]);if(busy||!Q.length||!m||m.guest)return;busy=1;const part=Q.slice(0,8),r=await call({a:'prac',cls:part[0].cls,no:part[0].no,id:dev(),rows:part.filter(x=>x.cls===part[0].cls&&x.no===part[0].no).map(x=>({...x,ago:Date.now()-x.at}))});busy=0;
-    if(r.ok){const done=new Set(part.filter(x=>x.cls===part[0].cls&&x.no===part[0].no).map(x=>x.k));const left=get('leoQ',[]).filter(x=>!done.has(x.k));put('leoQ',left);tell(left.length?'wait':'sent');if(left.length)timer=setTimeout(flush,400)}
+  /* leoQ＝答案，leoH＝歷程（每個動作）。舊版後台不收歷程，就先留在手機裡 */
+  let hv=null;
+  async function flush(){clearTimeout(timer);const m=me(),Q=get('leoQ',[]),H=get('leoH',[]);if(busy||!m||m.guest||!Q.length&&!(H.length&&hv!==false))return;const f=Q[0]||H[0],same=x=>x.cls===f.cls&&x.no===f.no,ago=x=>({...x,ago:Date.now()-x.at}),q=Q.slice(0,8).filter(same),h=H.slice(0,30).filter(same);busy=1;
+    const r=await call({a:'prac',cls:f.cls,no:f.no,id:dev(),rows:q.map(ago),ev:h.map(ago)});busy=0;
+    if(r.ok){hv=!!r.ev||h.length&&hv||false;const done=new Set([...q,...r.ev?h:[]].map(x=>x.k)),a=get('leoQ',[]).filter(x=>!done.has(x.k)),b=get('leoH',[]).filter(x=>!done.has(x.k));put('leoQ',a);put('leoH',b);tell(a.length?'wait':'sent');if(a.length||b.length&&hv)timer=setTimeout(flush,r.ev||a.length?1500:30000)}
     else{tell(r.err==='cls'?'cls':'wait');timer=setTimeout(flush,30000)}}
-  function log(x){const m=me();if(!m||m.guest)return;const Q=get('leoQ',[]);Q.push({...x,cls:m.cls,no:m.no,at:Date.now(),k:dev()+Date.now().toString(36)+Math.random().toString(36).slice(2,5)});put('leoQ',Q.slice(-400));clearTimeout(timer);timer=setTimeout(flush,700)}
+  const add=(key,x,max)=>{const m=me();if(!m||m.guest)return;const Q=get(key,[]);Q.push({...x,cls:m.cls,no:m.no,at:Date.now(),k:dev()+Date.now().toString(36)+Math.random().toString(36).slice(2,5)});put(key,Q.slice(-max));clearTimeout(timer);timer=setTimeout(flush,x.act==='過關'?300:2500)};
+  let sid='',sno=0,own='';
+  function ev(x){const m=me();if(!m||m.guest)return;const w=m.cls+'|'+m.no;if(!sid||own!==w){sid=Date.now().toString(36)+Math.random().toString(36).slice(2,5);sno=0;own=w}add('leoH',{...x,s:sid,i:++sno},600)}
+  function log(x){add('leoQ',x,400)}
   addEventListener('online',flush);
   /* 第一次來：填班級和座號 */
   const CSS=`.lk{position:fixed;inset:0;z-index:50;background:#0b1f17cc;display:grid;place-items:center;padding:16px;overflow:auto}.lk form{background:#21443a;color:#f6f3e6;border:10px solid #8a5a33;padding:22px;width:min(440px,100%);display:grid;gap:14px;font:19px/1.55 "LXGW WenKai TC","BiauKai","DFKai-SB","Kaiti TC",serif}.lk h2{margin:0;font-size:30px;line-height:1.25}.lk p{margin:0}.lk .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.lk label{display:grid;gap:4px}.lk input{font:inherit;font-size:28px;width:100%;min-height:54px;padding:4px 10px;text-align:center;border:2px solid #c9d6cb;border-radius:4px;background:#19362e;color:#f6f3e6;box-sizing:border-box}.lk button{font:inherit;color:#f6f3e6;background:none;border:2px solid #f6f3e6;border-radius:4px;min-height:48px;cursor:pointer}.lk button.main{background:#f6f3e6;color:#19362e;font-weight:700}.lk .er{color:#ff9d8a}.lk .er:empty{display:none}.lk button.lkg{border:0;text-decoration:underline;text-underline-offset:4px;color:#c9d6cb}`;
   function who(cb,force){const m=me();if(m&&!force)return cb(m);const w=document.createElement('div');w.className='lk';w.innerHTML=`<style>${CSS}</style><form><h2>你是哪一班、幾號？</h2><p>填好以後，老師看得到你練習的答案。</p><div class="two"><label>班級<input id="lkC" autocomplete="off" maxlength="20" placeholder="701"></label><label>座號<input id="lkN" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="12"></label></div><p class="er" role="alert"></p><button class="main">開始練習</button><button type="button" class="lkg">先玩玩看，不記錄</button></form>`;
-    document.body.append(w);const $=s=>w.querySelector(s),end=v=>{/* 班級打錯而送不出去的，改成新的班級座號再送 */if(state==='cls'&&m)put('leoQ',v.guest?[]:get('leoQ',[]).map(x=>x.cls===m.cls&&x.no===m.no?{...x,cls:v.cls,no:v.no}:x));state='';setMe(v);w.remove();flush();cb(v)};if(m&&!m.guest){$('#lkC').value=m.cls;$('#lkN').value=m.no}$('#lkC').focus();
+    document.body.append(w);const $=s=>w.querySelector(s),end=v=>{/* 班級打錯而送不出去的，改成新的班級座號再送 */if(state==='cls'&&m)for(const k of['leoQ','leoH'])put(k,v.guest?[]:get(k,[]).map(x=>x.cls===m.cls&&x.no===m.no?{...x,cls:v.cls,no:v.no}:x));state='';setMe(v);w.remove();flush();cb(v)};if(m&&!m.guest){$('#lkC').value=m.cls;$('#lkN').value=m.no}$('#lkC').focus();
     $('.lkg').onclick=()=>end({guest:1});
     $('form').onsubmit=async e=>{e.preventDefault();const cls=$('#lkC').value.normalize('NFKC').trim(),no=+$('#lkN').value.normalize('NFKC'),er=$('.er');if(!cls){er.textContent='請填班級。';return}if(!(no>=1&&no<=99&&no%1===0)){er.textContent='座號請填 1 到 99。';return}
       const b=$('.main');b.disabled=true;b.textContent='確認中…';const r=await call({a:'pcls',cls});b.disabled=false;b.textContent='開始練習';if(r.err==='cls'){er.textContent='找不到這一班，請照老師說的班級名稱填。';return}end({cls:r.cls||cls,no})}}
@@ -45,4 +51,4 @@ const LEO=(()=>{
   const BONE='<svg class="bone" viewBox="0 0 40 24" aria-hidden="true"><path d="M9 8C6 1 -1 6 4 12C-1 18 6 23 9 16H31C34 23 41 18 36 12C41 6 34 1 31 8Z" fill="#fff6e0" stroke="#1b2145" stroke-width="2.4" stroke-linejoin="round"/></svg>';
   const STAR=on=>`<svg class="star ${on?'on':''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5L14.9 9L21.8 9.7L16.6 14.4L18.1 21.3L12 17.7L5.9 21.3L7.4 14.4L2.2 9.7L9.1 9Z"/></svg>`;
   setTimeout(flush,1500);
-  return{D,save,today,ITEMS,layer,dress,sfx,me,setMe,who,log,flush,boom,BONE,STAR,see,call,get state(){return state}}})();
+  return{D,save,today,ITEMS,layer,dress,sfx,me,setMe,who,log,ev,flush,boom,BONE,STAR,see,call,get state(){return state}}})();

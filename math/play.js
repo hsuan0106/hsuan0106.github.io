@@ -50,16 +50,18 @@ const put=(sel,cls)=>{const b=pg.querySelector(sel);b.append(dog)};
 const wash=h=>h.replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
 const bar=(back,t)=>`<div id="pbar">${back}<strong>${t}</strong><span class="bn" aria-label="骨頭">${LEO.BONE}<span id="bones">${D.b}</span></span><button id="snd" aria-pressed="${!!D.snd}">${D.snd?'音效開':'音效關'}</button></div>`;
 const wire=()=>{const b=$('snd');b.onclick=()=>{D.snd=D.snd?0:1;LEO.save();b.textContent=D.snd?'音效開':'音效關';b.setAttribute('aria-pressed',!!D.snd);LEO.sfx('tap')}};
-let run=null;
+let run=null,rn=0;
+/* 歷程：每個動作記一筆，秒數從這一關開始算 */
+const ev=(act,x={})=>run&&LEO.ev({u:SEM+' '+UNO+' '+TITLE,lv:names[run.t],ln:LV.indexOf(run.t)+1,g:run.g,sec:Math.round((Date.now()-run.t0)/100)/10,act,...x});
 /* ===== 選關卡 ===== */
-function map(){run=null;document.body.classList.remove('quiz','help','help2');const now=LV.find(t=>!G.s[t])??-1,m=LEO.me()||{},all=LV.reduce((a,t)=>a+(G.s[t]||0),0);
+function map(){if(run)ev('離開');run=null;document.body.classList.remove('quiz','help','help2');const now=LV.find(t=>!G.s[t])??-1,m=LEO.me()||{},all=LV.reduce((a,t)=>a+(G.s[t]||0),0);
   pg.innerHTML=bar(`<a href="${A}math/" aria-label="回到所有單元">←</a>`,`${UNO} ${wash(TITLE)}`)+`<div id="map"><div class="hd"><div class="dg"></div><p>${all>=LV.length*3?'星星全部拿到了，你好厲害！':all?`已經拿到 ${all} 顆星，再來一關吧。`:`每關 ${N} 題。答對，利歐就往前走一步。`}</p></div><ol>${LV.map((t,k)=>`<li class="${t===now?'now':''}"><button data-t="${t}"><span class="no">${k+1}</span><span class="nm">${wash(names[t])}<small>練會 ${(G.m[t]||[]).length} / ${lens[t]} 題</small></span><span role="img" aria-label="${G.s[t]||0} 顆星">${[1,2,3].map(j=>LEO.STAR((G.s[t]||0)>=j)).join('')}</span></button></li>`).join('')}</ol>
   <p>${m.guest?'現在不會記錄作答。':`${wash(m.cls||'')}${/班$/.test(m.cls)?'':' 班'} ${m.no||''} 號`} <button id="me" style="border:0;text-decoration:underline;padding:0 8px">${m.guest?'填班級座號':'不是你？'}</button></p></div>`;
   put('.dg');wire();leo('idle');$('me').onclick=()=>LEO.who(map,1);pg.querySelectorAll('li button').forEach(b=>b.onclick=()=>go(+b.dataset.t));scrollTo(0,0)}
 /* ===== 闖關 ===== */
 const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function go(t){const ok=new Set(G.m[t]||[]),all=Array.from({length:lens[t]},(_,i)=>i),q=[...mix(all.filter(i=>!ok.has(i))),...mix(all.filter(i=>ok.has(i)))].slice(0,N).sort((a,b)=>a-b);
-  run={t,q:q.map(i=>({i,re:0})),done:0,first:0,combo:0,bone:0,wrong:0,over:false,used:false};LEO.sfx('tap');
+  run={t,q:q.map(i=>({i,re:0})),done:0,first:0,combo:0,bone:0,wrong:0,over:false,used:false,g:++rn,t0:Date.now()};ev('開始');LEO.sfx('tap');
   pg.innerHTML=bar('<button id="quit" aria-label="回到關卡">←</button>',wash(names[t]))+`<div id="trk"><div id="way"><div class="ln2"></div>${Array.from({length:N},(_,k)=>`<i style="left:${pos(k+1)}"></i>`).join('')}<div class="goal">${LEO.BONE.replace('class="bone"','width="56" height="34"')}</div><div id="run"></div></div><div id="info"><span id="cnt"></span><span id="cmb" aria-live="polite"></span></div></div>`;
   $('run').append(dog);wire();$('quit').onclick=map;document.body.classList.add('quiz');ask()}
 const pos=k=>`calc(46px + (100% - 128px) * ${k/N})`;
@@ -70,22 +72,23 @@ function gain(n){D.b+=n;run.bone+=n;const r=$('run').getBoundingClientRect(),p=d
 /* 學生寫了什麼：借用原本送出作答的那一段，只讀答案，不送到上課的題目 */
 function grab(){const say=$('say'),h=say.innerHTML;let v='';PL.v=null;try{PL.submit()}catch{}v=PL.v;$('check').disabled=false;say.innerHTML=h;if(v==null)return null;v=String(v);
   if(UID==='2-1'){if(run.t===3)v=['第一象限','第二象限','第三象限','第四象限','x 軸上','y 軸上','原點'][v]||v;else if(/^-?[\d.]+,-?[\d.]+$/.test(v))v='('+v.replace(/-/g,'−').replace(',',', ')+')'}
-  else if(/^[A-F](、[A-F])*$/.test(v)){const B=[...document.querySelectorAll('#extra button')];v=v.split('、').map(l=>{const b=B.find(e=>e.textContent.trim()[0]===l);const s=b&&PL.plain(b.innerHTML).replace(/\s+/g,' ').trim().slice(1).trim();return s||l}).join('、')}
+  else if(/^[A-F](、[A-F])*$/.test(v)){const B=[...document.querySelectorAll('#extra button')];v=v.split('、').map(l=>{const b=B.find(e=>e.textContent.trim()[0]===l);const s=b&&PL.plain(b.innerHTML.replace(/<sup>([^<]*)<\/sup>/g,'^$1').replace(/<span class="fr"><i>([^<]*)<\/i><i>([^<]*\^[^<]*)<\/i><\/span>/g,'($1)/($2)')).replace(/\s+/g,' ').trim().slice(1).trim();return s||l}).join('、')}
   return v.slice(0,100)}
 const title=()=>String(PL.full((UID==='2-1'?run.t+'-':'6-'+run.t+'.')+S.i[run.t],'')||'').replace(/^[^：]*：/,'').slice(0,200);
 let got=null;
 $('check').addEventListener('click',()=>{if(!run||run.over)return;got=grab();$('leo').dataset.s='idle'},true);
 $('check').addEventListener('click',()=>{if(!run||run.over)return;const s=dog.dataset.s;if(s!=='cheer'&&s!=='oops')return;const x=run.q[0],ok=s==='cheer';
   LEO.log({u:SEM+' '+UNO+' '+TITLE,act:names[run.t],t:title(),v:got||'',ok:ok?1:0,n:x.n=(x.n||0)+1,h:run.used?1:0,q:UID+'|'+run.t+'|'+x.i});
+  ev('作答',{t:title(),v:got||'',r:ok?'對':'錯'});
   if(ok)right();else{run.wrong++;run.combo=0;x.miss=1;LEO.sfx('no');document.body.classList.add('help');if(run.wrong>1)document.body.classList.add('help2');paintRun()}});
 function right(){const x=run.q.shift(),clean=!x.miss&&!run.used;run.over=true;run.done++;LEO.sfx('ok');if(clean){run.first++;run.combo++;const M=G.m[run.t]=G.m[run.t]||[];if(!M.includes(x.i))M.push(x.i)}else run.combo=0;
   gain(clean?(run.combo%3===0?3:1):1);D.day.n++;if(D.day.n>=10&&!D.day.got){D.day.got=1;D.b+=5;run.gift=1}LEO.save();paintRun();$('cnt').textContent=`完成 ${run.done} 題，共 ${N} 題`;after()}
 function after(){nx.hidden=false;nx.textContent=run.q.length?'下一題':'看結果';nx.focus({preventScroll:true});const r=nx.getBoundingClientRect();if(r.bottom>innerHeight)nx.scrollIntoView({block:'center',behavior:'smooth'})}
 /* 看了答案：這題排到最後面再試一次；第二次還是不會就先往前走 */
 const given=()=>setTimeout(()=>{if(!run||run.over||!PL.shown)return;run.over=true;run.combo=0;const x=run.q.shift();x.miss=1;if(!x.re)run.q.push({i:x.i,re:1,miss:1,n:x.n});else run.done++;paintRun();after()},0);
-$('stepBtn')?.addEventListener('click',()=>{if(run){run.used=true;run.q[0]&&!run.over&&(run.q[0].miss=1);given()}});$('reveal').addEventListener('click',()=>{if(run)given()});
+$('stepBtn')?.addEventListener('click',()=>{if(run){if(!run.used)ev('看步驟',{t:title()});run.used=true;run.q[0]&&!run.over&&(run.q[0].miss=1);given()}});$('reveal').addEventListener('click',()=>{if(run){if(!run.over)ev('看答案',{t:title()});given()}});
 let nt=0;nx.onclick=()=>{if(!run||!run.over||Date.now()-nt<300)return;nt=Date.now();run.q.length?ask():fin()};
-function fin(){const s=run.first>=N?3:run.first>=N-3?2:1,t=run.t,up=s>(G.s[t]||0),k=LV.indexOf(t),nxt=LV[k+1];D.b+=s*2;run.bone+=s*2;G.s[t]=Math.max(s,G.s[t]||0);LEO.save();document.body.classList.remove('quiz');
+function fin(){const s=run.first>=N?3:run.first>=N-3?2:1,_=ev('過關',{r:s+' 顆星'}),t=run.t,up=s>(G.s[t]||0),k=LV.indexOf(t),nxt=LV[k+1];D.b+=s*2;run.bone+=s*2;G.s[t]=Math.max(s,G.s[t]||0);LEO.save();document.body.classList.remove('quiz');
   pg.innerHTML=bar('<button id="quit" aria-label="回到關卡">←</button>',wash(names[t]))+`<div id="fin"><div class="dg"></div><div class="st" role="img" aria-label="${s} 顆星">${[1,2,3].map(j=>LEO.STAR(j<=s)).join('')}</div><h2>${s===3?'全部一次答對！':s===2?'過關了，做得很好！':'過關了！'}</h2><p>${N} 題裡，第一次就答對 ${run.first} 題。${s<3?'再玩一次，可以拿更多星星。':''}</p><p class="bn">＋${run.bone} ${LEO.BONE}</p>${run.gift?'<p>今天答對 10 題，利歐多送你 5 根骨頭。</p>':''}<div class="row">${nxt!==undefined?'<button class="main" id="n1">下一關</button>':''}<button id="n2">再玩一次</button><button id="n3">選關卡</button></div><a class="lnk" href="${A}math/#closet">用骨頭幫利歐換裝</a></div>`;
   put('.dg');wire();$('quit').onclick=$('n3').onclick=map;$('n2').onclick=()=>go(t);if($('n1'))$('n1').onclick=()=>go(nxt);leo('cheer');LEO.sfx('win');if(s>1)LEO.boom();scrollTo(0,0);run=null}
 LEO.see.push(s=>{if(s==='cls'&&!document.querySelector('.lk'))LEO.who(()=>{if(!run)map()},1)});
