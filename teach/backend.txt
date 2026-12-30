@@ -1,0 +1,570 @@
+/* 利歐的作答後台
+   1. 在這份試算表選「擴充功能 → Apps Script」，把這整段貼上
+   2. 上方選 setup，按「執行」，完成授權
+   3. 「部署 → 新增部署作業 → 網頁應用程式」：執行身分選「我」，存取權選「所有人」
+   「設定」工作表一列是一個班：A 欄寫班級，B 欄寫密碼，都可以自己改。
+   看學生的歷程：打開試算表就會更新「練習歷程」或「上課歷程」，也可以按上面的「利歐 → 更新歷程」。
+   加班級：在 A 欄往下寫班級名稱，B 欄留空，再執行一次 setup，密碼和那一班的工作表會自動產生。
+   最多 199 班。學期中請不要插入、刪除或重新排序這些列，要加班就加在最下面。
+   改過程式後要到「部署 → 管理部署作業 → 編輯 → 版本選新版本 → 部署」，網址不會變。
+   這份試算表有學生的作答，請不要公開分享。 */
+const MODEL = 'claude-haiku-5-5'; // 想要更聰明、可以慢一點也貴一點，改成 'claude-sonnet-5-6'
+const DAILY = 500;                // 每天最多問幾次，避免花太多錢
+
+// 每班一張工作表；最後三欄是系統用的，會自動隱藏
+const HEAD = ['時間', '課堂', '座號', '活動', '題目', '答案', '對錯', '題號', '答案代碼', '手機'];
+const ACT = ['座位點名', '描點與讀點', '平移', '象限搶答', '分組尋寶', '判斷說法', '問問大家'];
+
+// 學生自己練習（利歐闖關）的作答，全部班級都記在這一張
+const PRAC = '練習紀錄';
+const PHEAD = ['時間', '班級', '座號', '單元', '活動', '題目', '學生的答案', '對錯', '第幾次答', '看過步驟', '題號', '手機'];
+
+// 歷程：EVS 是原始資料（隱藏），另外三張是給老師看的，會自動重畫
+const EVS = '歷程原始（請勿修改）', V1 = '練習歷程', V2 = '練習歷程資料', V3 = '上課歷程';
+const SYS = [EVS, V1, V2, V3, '每堂課', '看一堂課', '整理用（請勿修改）'];
+const EHEAD = ['時間', '班級', '座號', '作答編號', '序號', '單元', '關卡', '第幾關', '輪次', '秒', '動作', '題目', '答案', '結果', '手機'];
+
+function newKey_() {
+  const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let k = '';
+  for (let i = 0; i < 8; i++) k += abc[Math.floor(Math.random() * abc.length)];
+  return "'" + k;
+}
+
+function setup() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const st = ss.getSheetByName('設定') || ss.insertSheet('設定');
+  if (!st.getRange('B1').getValue()) {
+    st.getRange('A1').setValue('不分班');
+    st.getRange('B1').setValue(newKey_());
+  }
+  const seen = {};
+  st.getRange(1, 1, 200, 2).getValues().forEach(function (r, i) {
+    const k = String(r[1]).trim();
+    if (k && seen[k]) st.getRange(i + 1, 3).setValue('密碼和第 ' + seen[k] + ' 列重複，請改掉');
+    else if (k) { seen[k] = i + 1; if (r[0]) st.getRange(i + 1, 3).setValue(''); }
+    else if (String(r[0]).trim()) st.getRange(i + 1, 2).setValue(newKey_());
+  });
+  st.getRange(1, 1, 200, 2).getValues().forEach(function (r, i) {
+    if (i > 0 && String(r[0]).trim()) sheet_(String(r[0]).trim());
+  });
+  CacheService.getScriptCache().remove('keys');
+}
+
+// 這一班的工作表，沒有就建立
+function sheet_(cls) {
+  let name = (cls || '不分班').slice(0, 90);
+  if (name === '設定' || name === '學生作答' || name === PRAC || SYS.indexOf(name) >= 0) name += '班';
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name, ss.getSheets().length);
+    sh.appendRow(HEAD);
+    sh.setFrozenRows(1);
+    sh.getRange('A1:J1').setFontWeight('bold').setBackground('#21443a').setFontColor('#ffffff');
+    sh.getRange('A2:A').setNumberFormat('m/d hh:mm:ss');
+    [110, 150, 55, 170, 330, 130, 55].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+    sh.hideColumns(8, 3);
+    sh.setConditionalFormatRules([['對', '#d9ead3'], ['錯', '#f4cccc']].map(function (p) {
+      return SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(p[0]).setBackground(p[1]).setRanges([sh.getRange('G2:G')]).build();
+    }));
+  }
+  return sh;
+}
+
+// 把代碼換成看得懂的字
+function read_(q, v) {
+  if (/^[12]-/.test(q) && /^-?[\d.]+,-?[\d.]+$/.test(v)) return '(' + v.replace(/-/g, '−').replace(',', ', ') + ')';
+  if (/^3-/.test(q)) return ['第一象限', '第二象限', '第三象限', '第四象限', 'x 軸上', 'y 軸上', '原點'][v] || v;
+  if (/^5-/.test(q)) return ['同意', '不同意'][v] || v;
+  return v;
+}
+function act_(q) { const p = q.split('-'); return ACT[p[0]] + (p[0] === '6' ? ' 第 ' + p[1] + ' 問' : ' 第 ' + (Number(p[1]) + 1) + ' 題'); }
+
+// 用密碼找班級：第幾列就是第幾班；找不到回 null
+function room_(key) {
+  key = String(key || '').trim();
+  if (!key) return null;
+  const c = CacheService.getScriptCache();
+  let j = c.get('keys');
+  if (!j) {
+    j = JSON.stringify(SpreadsheetApp.getActiveSpreadsheet().getSheetByName('設定').getRange(1, 1, 200, 2).getValues()
+      .map(function (r) { return [String(r[0]).trim(), String(r[1]).trim()]; }));
+    c.put('keys', j, 30);
+  }
+  const all = JSON.parse(j);
+  for (let i = 0; i < all.length; i++) if (all[i][1] && all[i][1] === key)
+    return { c: i + 1, cls: i === 0 && /^(老師密碼|不分班)?$/.test(all[i][0]) ? '' : all[i][0] || '第' + (i + 1) + '列' };
+  return null;
+}
+
+function name_(c) { const n = Math.floor(Number(c)) || 1; return n > 1 && n <= 200 ? 'st' + n : 'st'; }
+
+function state_(c) {
+  const k = name_(c), h = CacheService.getScriptCache();
+  let s = h.get(k);
+  if (!s) { s = PropertiesService.getScriptProperties().getProperty(k) || '{}'; h.put(k, s, 21600); }
+  return JSON.parse(s);
+}
+
+function doGet() { return ContentService.createTextOutput('利歐的後台正常運作'); }
+
+function doPost(e) {
+  let r;
+  try { r = run_(JSON.parse(e.postData.contents)); }
+  catch (x) { r = { err: 'server' }; console.error(x); }
+  return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function run_(b) {
+  // 學生用：只拿得到現在是哪一題，拿不到任何人的答案
+  if (b.a === 'state') { const s = state_(b.c); return { s: s.s || '', q: s.q || '', text: s.text || '', rev: !!s.rev, left: s.end ? Math.max(0, s.end - Date.now()) : 0 }; }
+  if (b.a === 'ans') {
+    const s = state_(b.c), no = Number(b.no), v = String(b.v == null ? '' : b.v).trim().slice(0, 100);
+    if (!s.s || s.rev || b.s !== s.s || b.q !== s.q) return { err: 'closed' };
+    if (!(no >= 1 && no <= 99 && no % 1 === 0) || !v) return { err: 'bad' };
+    // 前面加 ' 讓試算表當成純文字，避免變成日期或公式
+    SpreadsheetApp.getActiveSpreadsheet().getSheetByName(s.sh).appendRow([new Date(), "'" + s.s, no, act_(s.q), "'" + (s.title || s.text || ''),
+      "'" + read_(s.q, v), s.ans ? (v === s.ans ? '對' : '錯') : '', "'" + s.q, "'" + v, "'" + String(b.id || '').slice(0, 12)]);
+    return { ok: 1 };
+  }
+  // 學生練習用：只能查「有沒有這一班」和送出自己的作答，拿不到名單和別人的答案
+  if (b.a === 'pcls') { const k = findCls_(b.cls); return k === null ? { err: 'cls' } : { ok: 1, cls: k }; }
+  if (b.a === 'prac') return prac_(b);
+  // 以下都要老師密碼
+  const room = room_(b.key);
+  if (!room) return { err: 'key' };
+  if (b.a === 'ask') return b.ping ? (key_() ? { ok: 1 } : { err: 'nokey' }) : ask_(b);
+  if (b.a === 'pracs') return pracs_(b, room.cls || '不分班');
+  if (b.a === 'who') return { ok: 1, c: room.c, cls: room.cls };
+  if (b.a === 'set') {
+    const j = JSON.stringify({ s: String(b.s).slice(0, 60), q: String(b.q).slice(0, 12), ans: String(b.ans || '').slice(0, 30), text: String(b.text || '').slice(0, 200), rev: !!b.rev,
+      title: String(b.title || '').slice(0, 200), sh: sheet_(room.cls).getName(), end: b.left > 0 ? Date.now() + Math.min(3600000, Number(b.left)) : 0 });
+    PropertiesService.getScriptProperties().setProperty(name_(room.c), j);
+    CacheService.getScriptCache().put(name_(room.c), j, 21600);
+    return { ok: 1 };
+  }
+  const s = state_(room.c), last = {};
+  rows_(s.sh).forEach(function (r) { if (String(r[1]) === s.s) last[r[7] + '|' + r[2] + '|' + r[9]] = r; });
+  const all = Object.keys(last).map(function (k) { return last[k]; });
+  if (b.a === 'board') { // 投影用：只回「答案 → 人數」，不含座號
+    const v = {}; let n = 0;
+    all.forEach(function (r) { if (String(r[7]) === s.q) { n++; const k = String(r[8]); v[k] = (v[k] || 0) + 1; } });
+    return { q: s.q, n: n, v: Object.keys(v).sort().map(function (k) { return [k, v[k]]; }) };
+  }
+  if (b.a === 'full') // 老師用：完整名單
+    return { s: s.s || '', q: s.q || '', text: s.text || '', rev: !!s.rev, rows: all.map(function (r) { return { q: String(r[7]), text: String(r[4]), no: Number(r[2]), v: String(r[8]), ok: String(r[6]), id: String(r[9]) }; }) };
+  return { err: 'bad' };
+}
+
+/* ===== 學生練習 ===== */
+function pracSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(PRAC);
+  if (!sh) {
+    sh = ss.insertSheet(PRAC, ss.getSheets().length);
+    sh.appendRow(PHEAD);
+    sh.setFrozenRows(1);
+    sh.getRange('A1:L1').setFontWeight('bold').setBackground('#21443a').setFontColor('#ffffff');
+    sh.getRange('A2:A').setNumberFormat('m/d hh:mm:ss');
+    [110, 70, 55, 190, 130, 360, 170, 55, 75, 75].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+    sh.hideColumns(11, 2);
+    sh.setConditionalFormatRules([['對', '#d9ead3'], ['錯', '#f4cccc']].map(function (p) {
+      return SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(p[0]).setBackground(p[1]).setRanges([sh.getRange('H2:H')]).build();
+    }));
+  }
+  return sh;
+}
+
+// 學生打的班級，要和「設定」A 欄的班級對得上；「701」和「701班」算同一班
+function findCls_(x) {
+  const f = function (t) { return String(t).replace(/\s|班$/g, '').toLowerCase(); }, w = f(String(x || '').slice(0, 40));
+  if (!w) return null;
+  const all = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('設定').getRange(1, 1, 200, 2).getValues();
+  for (let i = 0; i < all.length; i++) {
+    const n = String(all[i][0]).trim() || (i === 0 ? '不分班' : '');
+    if (n && String(all[i][1]).trim() && f(n) === w) return i === 0 && /^(老師密碼|不分班)$/.test(n) ? '不分班' : n;
+  }
+  return null;
+}
+
+function prac_(b) {
+  const h = CacheService.getScriptCache(), ck = 'pc' + String(b.cls || '').slice(0, 40), no = Number(b.no);
+  let cls = h.get(ck);
+  if (!cls) { cls = findCls_(b.cls); if (cls === null) return { err: 'cls' }; h.put(ck, cls, 600); }
+  if (!(no >= 1 && no <= 99 && no % 1 === 0) || !Array.isArray(b.rows)) return { err: 'bad' };
+  const sh = b.rows.length ? pracSheet_() : null, t = function (v, n) { return "'" + String(v == null ? '' : v).slice(0, n); };
+  b.rows.slice(0, 8).forEach(function (r) {
+    const id = 'pk' + String(r.k || '').slice(0, 40);
+    if (h.get(id)) return; // 同一筆重送，不要記兩次
+    const ago = Math.min(Math.max(0, Number(r.ago) || 0), 14 * 86400000);
+    sh.appendRow([new Date(Date.now() - ago), "'" + cls, no, t(r.u, 60), t(r.act, 40), t(r.t, 200), t(r.v, 100), r.ok ? '對' : '錯',
+      Math.min(99, Number(r.n) || 1), r.h ? '有' : '', t(r.q, 30), t(b.id, 12)]);
+    h.put(id, '1', 21600);
+  });
+  if (!Array.isArray(b.ev)) return { ok: 1 };
+  // 歷程：每個動作一列。整批一起寫，要排隊，才不會互相蓋掉
+  const ev = b.ev.slice(0, 30).filter(function (r) { return r && !h.get('ek' + String(r.k || '').slice(0, 40)); });
+  if (ev.length) {
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(15000)) return { ok: 1 }; // 沒排到：手機會留著，下次再送
+    try {
+      const es = evSheet_();
+      es.getRange(es.getLastRow() + 1, 1, ev.length, EHEAD.length).setValues(ev.map(function (r) {
+        const ago = Math.min(Math.max(0, Number(r.ago) || 0), 14 * 86400000);
+        return [new Date(Date.now() - ago), "'" + cls, no, t(r.s, 24), Number(r.i) || 0, t(r.u, 60), t(r.lv, 40), Number(r.ln) || 0, Number(r.g) || 0,
+          Math.min(36000, Math.max(0, Number(r.sec) || 0)), t(r.act, 10), t(r.t, 200), t(r.v, 100), t(r.r, 20), t(b.id, 12)];
+      }));
+      SpreadsheetApp.flush();
+      ev.forEach(function (r) { h.put('ek' + String(r.k || '').slice(0, 40), '1', 21600); });
+    } finally { lock.releaseLock(); }
+    if (!h.get('drawn')) { h.put('drawn', '1', 60); try { drawPrac_('all'); drawPrac_(cls); } catch (x) { console.error(x); } } // 最多一分鐘重畫一次
+  }
+  return { ok: 1, ev: 1 };
+}
+
+/* ===== 歷程：畫成看得懂的樣子 ===== */
+function evSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(EVS);
+  if (!sh) {
+    sh = ss.insertSheet(EVS, ss.getSheets().length);
+    sh.appendRow(EHEAD);
+    sh.setFrozenRows(1);
+    sh.hideSheet();
+  }
+  return sh;
+}
+
+// 打開試算表就會更新；也可以用上面的「利歐」選單
+function onOpen() {
+  SpreadsheetApp.getActiveSpreadsheet().addMenu('利歐', [{ name: '更新歷程', functionName: '更新歷程' }, { name: '全部收起來', functionName: '全部收起來' }, { name: '全部打開', functionName: '全部打開' }]);
+  更新歷程();
+}
+function 更新歷程() { drawPrac_(); drawClass_(); }
+function 全部收起來() { SpreadsheetApp.getActiveSheet().collapseAllRowGroups(); }
+function 全部打開() { SpreadsheetApp.getActiveSheet().expandAllRowGroups(); }
+// 換班級、座號、時間，或勾左上角的方格，就重畫
+function onEdit(e) {
+  const n = e.range.getSheet().getName();
+  if (e.range.getRow() !== 1) return;
+  if (n === V1) drawPrac_('all'); else if (n === V3) drawClass_(); else if (typeof e.range.getSheet().getRange(1, 1).getValue() === 'boolean') drawPrac_(n);
+}
+
+const INK = '#1b2145', C_ = { ok: '#c9ecb4', bad: '#fdd8a8', no: '#dfe3f0', tip: '#fff7dc', green: '#0f7a43', red: '#b3261e', gray: '#6b7280' }, SEP = '  ｜  ';
+function tz_() { return SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(); }
+function long_(s) { s = Math.round(s); return s < 60 ? s + ' 秒' : Math.floor(s / 60) + ' 分 ' + (s % 60) + ' 秒'; }
+function cls_(c) { return /班$/.test(c) ? c : c + ' 班'; }
+
+// 讀一張表：回傳 {欄名: 值} 的清單（欄位順序不同也讀得到）
+function read2_(name, max) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name), n = sh ? sh.getLastRow() : 0;
+  if (n < 2) return [];
+  const w = sh.getLastColumn(), head = sh.getRange(1, 1, 1, w).getValues()[0], from = Math.max(2, n - max + 1);
+  return sh.getRange(from, 1, n - from + 1, w).getValues().map(function (r) { const o = {}; head.forEach(function (k, i) { o[k] = r[i]; }); return o; })
+    .filter(function (o) { return o['時間'] instanceof Date || !isNaN(new Date(o['時間']).getTime()) && o['時間']; })
+    .map(function (o) { o.t = new Date(o['時間']).getTime(); return o; });
+}
+
+function view_(name, title, heads, widths, cls) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(name);
+  // 班級分頁原本是空的上課格式：改成歷程。裡面有上課資料的不動
+  const turn = cls && sh && sh.getLastRow() <= 1 && String(sh.getRange(1, 1).getValue()) === '時間';
+  if (turn) {
+    sh.getRange(1, 1, 1, sh.getMaxColumns()).clear();
+    sh.clearConditionalFormatRules();
+    sh.showColumns(1, sh.getMaxColumns());
+  }
+  if (!sh || turn) {
+    if (!sh) sh = ss.insertSheet(name, name === V2 ? 1 : 0);
+    widths.forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+    if (name !== V2) {
+      sh.getRange('A1').insertCheckboxes();
+      sh.getRange('B1:F1').setValues([['班級', cls ? "'" + cls : '全部', '座號', '全部', '最近 7 天']]);
+      sh.getRange('A2').setValue(cls ? '這一班的練習歷程。按左邊的＋看每個人的作答。黃色格子可以換座號和時間。勾左上角的方格，就會更新成最新的。請不要在下面打字。' : '按左邊的＋看每個人的作答。黃色格子可以換班級、座號和時間。勾左上角的方格，就會更新成最新的。請不要在下面打字。');
+    } else sh.getRange('A2').setValue('和「練習歷程」同一批資料，欄位比較完整。要換班級或座號，請到「練習歷程」換。');
+    sh.getRange(1, 1, 1, heads.length).setFontWeight('bold').setVerticalAlignment('middle');
+    sh.getRange(1, 1).setValue(name === V2 ? title : false);
+    sh.getRange(2, 1).setFontColor(C_.gray);
+    sh.getRange(3, 1, 1, heads.length).setValues([heads]).setFontWeight('bold').setBackground('#e6eaf5').setFontColor(INK);
+    sh.setFrozenRows(3);
+  }
+  return sh;
+}
+
+// 上面的選單：現在選了什麼，和可以選什麼
+function pick_(sh, list, fix) {
+  const v = sh.getRange('B1:F1').getValues()[0].map(String), rule = function (a) { return SpreadsheetApp.newDataValidation().requireValueInList(a, true).setAllowInvalid(true).build(); };
+  const cs = Array.from(new Set(list.map(function (o) { return o.cls; }))).sort(), cls = fix || (v[1] && v[1] !== '全部' ? v[1] : '');
+  const inC = list.filter(function (o) { return !cls || o.cls === cls; }), nos = Array.from(new Set(inC.map(function (o) { return o.no; }))).sort(function (a, b) { return a - b; });
+  const no = Number(v[3]) || 0, days = { '今天': 1, '最近 7 天': 7, '最近 30 天': 30 }[v[4]] || 0;
+  let since = 0;
+  if (days) since = new Date(Utilities.formatDate(new Date(), tz_(), "yyyy-MM-dd'T'00:00:00XXX")).getTime() - (days - 1) * 86400000;
+  if (fix) sh.getRange('C1').setValue("'" + fix); else sh.getRange('C1').setDataValidation(rule(['全部'].concat(cs)));
+  sh.getRange('E1').setDataValidation(rule(['全部'].concat(nos.map(String))));
+  sh.getRange('F1').setDataValidation(rule(['今天', '最近 7 天', '最近 30 天', '全部時間']));
+  sh.getRangeList(fix ? ['E1', 'F1'] : ['C1', 'E1', 'F1']).setBackground('#fff2b3').setHorizontalAlignment('center').setNumberFormat('@');
+  sh.getRange('A1').setValue(false);
+  return function (o) { return (!cls || o.cls === cls) && (!no || o.no === no) && o.t >= since; };
+}
+
+// lines：{k:'head'|'sub'|'row', c:[每一格], bg, res:'對'…}；一次整批寫進去
+function paint_(sh, w, lines, empty) {
+  const old = Math.max(sh.getLastRow() - 3, 1), open = opened_(sh, old);
+  try { sh.expandAllRowGroups(); } catch (x) { }
+  sh.showRows(4, sh.getMaxRows() - 3); // 收起來的先打開，不然拿掉群組後會一直藏著
+  for (let i = 0; i < 2; i++) try { sh.getRange(4, 1, sh.getMaxRows() - 3, 1).shiftRowGroupDepth(-1); } catch (x) { } // 拿掉舊的群組
+  sh.getRange(4, 1, old, w).clear();
+  if (!lines.length) { sh.getRange(4, 1).setValue(empty); return; }
+  const need = lines.length + 3 - sh.getMaxRows();
+  if (need > 0) sh.insertRowsAfter(sh.getMaxRows(), need + 20);
+  const V = [], B = [], F = [], W = [], R = [], secCol = w === 6 ? 1 : 6;
+  lines.forEach(function (l) {
+    const row = l.k === 'row', c = l.c.concat(Array(w).fill('')).slice(0, w);
+    V.push(c.map(function (x, i) { return typeof x === 'number' ? x : x === '' ? '' : "'" + x; }));
+    B.push(Array(w).fill(l.bg || '#ffffff'));
+    F.push(c.map(function (x, i) { return l.k === 'head' ? '#ffffff' : !row ? INK : i === w - 1 ? (/^對|星/.test(x) ? C_.green : /^錯/.test(x) ? C_.red : INK) : i === secCol || w > 6 && i < 5 ? C_.gray : INK; }));
+    W.push(Array(w).fill(row ? 'normal' : 'bold'));
+    R.push(Array(w).fill(row));
+  });
+  const g = sh.getRange(4, 1, lines.length, w);
+  g.setValues(V).setBackgrounds(B).setFontColors(F).setFontWeights(W).setWraps(R).setVerticalAlignment('middle').setHorizontalAlignment('left')
+    .setBorder(true, true, true, true, true, true, '#d9dce6', SpreadsheetApp.BorderStyle.SOLID);
+  const bars = []; // 標題列是一整條，不要直線
+  lines.forEach(function (l, i) { if (l.k !== 'row') bars.push('A' + (4 + i) + ':' + (w === 6 ? 'F' : 'K') + (4 + i)); });
+  sh.getRangeList(bars).setBorder(null, null, null, null, false, null);
+  let a = -1;
+  const box = function (to) { if (a >= 0) sh.getRange(4 + a, 1, to - a, w).setBorder(true, true, true, true, null, null, INK, SpreadsheetApp.BorderStyle.SOLID_THICK); };
+  const hs = [];
+  lines.forEach(function (l, i) { if (l.k === 'head' || l.end) { box(i); if (hs.length && !hs[hs.length - 1].to) hs[hs.length - 1].to = i; a = l.end ? -1 : i; if (!l.end) hs.push({ i: i, id: hid_(l.c[0]) }); } });
+  box(lines.length);
+  if (hs.length && !hs[hs.length - 1].to) hs[hs.length - 1].to = lines.length;
+  // 每位學生一個群組：按標題旁邊的 ＋ 打開、− 收起來
+  try {
+    sh.setRowGroupControlPosition(SpreadsheetApp.GroupControlTogglePosition.BEFORE);
+    hs.forEach(function (h) { if (h.to > h.i + 1) sh.getRange(5 + h.i, 1, h.to - h.i - 1, 1).shiftRowGroupDepth(1); });
+    if (hs.length > 2) {
+      sh.collapseAllRowGroups();
+      hs.forEach(function (h) { if (open[h.id] && h.to > h.i + 1) sh.getRowGroup(5 + h.i, 1).expand(); });
+    }
+  } catch (x) { console.error(x); }
+}
+// 標題的第一段（誰）和最後一段（什麼時候）不會變，用來認是不是同一塊
+function hid_(t) { const p = String(t).split(SEP); return p[0] + SEP + p[p.length - 1]; }
+// 重畫以前，先記住哪幾塊是打開的
+function opened_(sh, n) {
+  const r = {}, v = sh.getRange(4, 1, n, 1).getValues();
+  let k = 0;
+  for (let i = 0; i < n && k < 200; i++) {
+    const t = String(v[i][0]);
+    if (!/ (開始|上課)$/.test(t)) continue;
+    k++;
+    try { if (!sh.getRowGroup(5 + i, 1).isCollapsed()) r[hid_(t)] = 1; } catch (x) { }
+  }
+  return k > 2 ? r : {};
+}
+const LIMIT_ = 2500; // 一次最多畫幾列，太多會很慢
+
+// only：'all' 只畫總表，班級名稱只畫那一班，不寫就全部畫
+function drawPrac_(only) {
+  const ev = read2_(EVS, 12000), first = ev.length ? Math.min.apply(null, ev.map(function (o) { return o.t; })) : Infinity, ses = {};
+  const put = function (id, o, x) { const s = ses[id] = ses[id] || { id: id, cls: String(o['班級']), no: Number(o['座號']), u: String(o['單元']), t: o.t, ev: [] }; s.t = Math.min(s.t, o.t); s.ev.push(x); };
+  ev.forEach(function (o) {
+    put(String(o['作答編號']), o, { t: o.t, i: Number(o['序號']), lv: String(o['關卡']), ln: Number(o['第幾關']), g: Number(o['輪次']), sec: Number(o['秒']), act: String(o['動作']), q: String(o['題目']), v: String(o['答案']), r: String(o['結果']) });
+  });
+  // 還沒有歷程以前的作答：只有答案，沒有秒數；隔 30 分鐘以上算另一次
+  const last = {};
+  read2_(PRAC, 4000).filter(function (o) { return o.t < first - 1000; }).sort(function (a, b) { return a.t - b.t; }).forEach(function (o) {
+    const k = [o['班級'], o['座號'], o['單元']].join('|'), p = last[k];
+    const z = last[k] = p && o.t - p.t < 1800000 ? { t: o.t, id: p.id, i: p.i + 1 } : { t: o.t, id: 'old' + o.t.toString(36), i: 1 };
+    put(z.id, o, { t: o.t, i: z.i, lv: String(o['活動']), ln: Number(String(o['題號']).split('|')[1]) + 1 || 0, g: 0, sec: '', act: '作答', q: String(o['題目']), v: String(o['學生的答案']), r: String(o['對錯']), help: !!o['看過步驟'] });
+  });
+  const all = Object.keys(ses).map(function (k) { return ses[k]; });
+  if (!all.length) return;
+  const H = ['更新', '第幾秒', '動作', '題目', '學生的答案', '結果'], Z = [50, 80, 85, 470, 200, 130];
+  if (!only || only === 'all') {
+    const A = view_(V1, '', H, Z);
+    const B = view_(V2, '練習歷程資料', ['作答編號', '班級', '座號', '序號', '時間', '關卡', '開始後（秒）', '動作', '題目', '學生的答案', '結果'], [125, 65, 50, 50, 165, 130, 95, 75, 400, 190, 100]);
+    prac2_(A, B, all, '');
+  }
+  if (only === 'all') return;
+  // 每一班的分頁
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), st = ss.getSheetByName('設定');
+  Array.from(new Set((st ? st.getRange(1, 1, 200, 1).getValues() : []).map(function (r) { return String(r[0]).trim(); })))
+    .filter(function (n) { return n && !/^(老師密碼|不分班)$/.test(n) && SYS.indexOf(n) < 0 && n !== PRAC && n !== '設定' && (!only || n === only) && ss.getSheetByName(n); })
+    .forEach(function (n) {
+      const S = view_(n, '', H, Z, n);
+      if (typeof S.getRange(1, 1).getValue() !== 'boolean') return; // 這張不是歷程（有上課資料），不動
+      prac2_(S, null, all.filter(function (o) { return o.cls === n; }), n);
+    });
+}
+
+function prac2_(A, B, all, fix) {
+  const ok = pick_(A, all, fix), X = [], Y = [], tz = tz_();
+  let cut = 0;
+  all.filter(ok).sort(function (a, b) { return b.t - a.t; }).forEach(function (s) {
+    if (X.length > LIMIT_) { cut++; return; }
+    s.ev.sort(function (a, b) { return a.i - b.i || a.t - b.t; });
+    const L = []; // 一關一段；重玩同一關算新的一段
+    s.ev.forEach(function (e) { let l = L.find(function (z) { return z.g === e.g && z.lv === e.lv; }); if (!l) L.push(l = { g: e.g, lv: e.lv, ln: e.ln, ev: [] }); l.ev.push(e); });
+    let sum = 0, right = 0, asked = 0, helped = 0, passed = 0;
+    L.forEach(function (l) {
+      const seen = {}, tip = {}; let cur = '';
+      l.n = 0; l.ok = 0; l.sec = 0; l.star = ''; l.quit = false;
+      l.ev.forEach(function (e) {
+        if (e.sec !== '') l.sec = Math.max(l.sec, e.sec);
+        if (e.act === '看步驟' || e.act === '看答案' || e.help) tip[e.q] = 1;
+        if (e.act === '作答' && !seen[e.q]) { seen[e.q] = 1; l.n++; if (e.r === '對' && !tip[e.q]) l.ok++; }
+        if (e.act === '過關') l.star = e.r;
+      });
+      l.tip = Object.keys(tip).length;
+      sum += l.sec; right += l.ok; asked += l.n; helped += l.tip; if (l.star) passed++;
+    });
+    const timed = s.id.indexOf('old') !== 0;
+    const head = [cls_(s.cls) + ' ' + s.no + ' 號', s.u, timed ? '過 ' + passed + ' 關' : '', '第一次就答對 ' + right + ' / ' + asked + ' 題', timed ? '總時間 ' + long_(sum) : '', helped ? '看步驟 ' + helped + ' 題' : '沒看步驟',
+      Utilities.formatDate(new Date(s.t), tz, 'MM/dd HH:mm') + ' 開始'].filter(String).join(SEP);
+    X.push({ k: 'head', c: [head], bg: INK }); Y.push({ k: 'head', c: [head], bg: INK });
+    L.forEach(function (l) {
+      const sub = [(l.ln ? '第 ' + l.ln + ' 關 ' : '') + l.lv, timed ? (l.star ? '過關 ' + l.star : '沒有玩完') : '', '第一次就答對 ' + l.ok + ' / ' + l.n, timed ? long_(l.sec) : '', l.tip ? '有看步驟' : '沒看步驟'].filter(String).join(SEP);
+      const bg = !l.n ? C_.no : l.ok === l.n ? C_.ok : C_.bad;
+      X.push({ k: 'sub', c: [sub], bg: bg }); Y.push({ k: 'sub', c: [sub], bg: bg });
+      l.ev.forEach(function (e) {
+        const tip = e.act === '看步驟' || e.act === '看答案', b = tip ? C_.tip : '';
+        if (e.act !== '開始') X.push({ k: 'row', bg: b, c: ['', e.sec === '' ? Utilities.formatDate(new Date(e.t), tz, 'HH:mm:ss') : e.sec, e.act, e.q, e.v, e.r] });
+        Y.push({ k: 'row', bg: b, c: [s.id, s.cls, s.no, e.i, Utilities.formatDate(new Date(e.t), tz, 'yyyy-MM-dd HH:mm:ss'), e.lv, e.sec, e.act, e.q, e.v, e.r] });
+      });
+    });
+  });
+  if (cut) X.push({ k: 'sub', end: 1, bg: C_.no, c: ['還有 ' + cut + ' 次比較早的練習沒有列出來。請在上面選班級、座號，或把時間縮短。'] });
+  paint_(A, 6, X, '這個範圍沒有練習紀錄。');
+  if (B) paint_(B, 11, Y, '這個範圍沒有練習紀錄。');
+}
+
+function drawClass_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), st = ss.getSheetByName('設定');
+  if (!st) return;
+  const names = Array.from(new Set(st.getRange(1, 1, 200, 1).getValues().map(function (r) { return String(r[0]).trim(); }).filter(String)
+    .map(function (n) { return /^(老師密碼|不分班)$/.test(n) ? '不分班' : n; }).concat(['不分班', '學生作答']))), ses = {};
+  names.filter(function (n) { return n !== PRAC && SYS.indexOf(n) < 0; }).forEach(function (n) {
+    read2_(n, 6000).forEach(function (o) {
+      if (!o['課堂'] || !o['座號']) return;
+      const s = String(o['課堂']), k = s + '|' + o['座號'], m = s.match(/^(\S+ \S+)\s*([^｜]*)｜?(.*)$/) || [s, s, '', ''], q = String(o['題號'] || ''), T = String(o['題目']), p = /^6-/.test(q) && T.match(/^([^：]{1,14}?)\s*\d*：(.+)$/);
+      const x = ses[k] = ses[k] || { s: s, cls: (m[2] || '').trim() || (n === '學生作答' ? '不分班' : n), no: Number(o['座號']), u: m[3], t: o.t, ev: [] };
+      x.t = Math.min(x.t, o.t);
+      x.ev.push({ t: o.t, lv: p ? p[1] : String(o['活動'] || '問問大家').replace(/ 第 .*$/, ''), q: p ? p[2] : T, v: String(o['答案']), r: String(o['對錯'] || ''), id: q });
+    });
+  });
+  const all = Object.keys(ses).map(function (k) { return ses[k]; });
+  if (!all.length) return;
+  const A = view_(V3, '', ['更新', '時間', '第幾次', '題目', '學生的答案', '結果'], [50, 80, 65, 470, 200, 130]), ok = pick_(A, all), X = [], tz = tz_();
+  let cut = 0;
+  all.filter(ok).sort(function (a, b) { return a.s < b.s ? 1 : a.s > b.s ? -1 : a.no - b.no; }).forEach(function (s) {
+    if (X.length > LIMIT_) { cut++; return; }
+    s.ev.sort(function (a, b) { return a.t - b.t; });
+    const L = [], fin = {}, cnt = {};
+    s.ev.forEach(function (e) {
+      let l = L.find(function (z) { return z.lv === e.lv; }); if (!l) L.push(l = { lv: e.lv, ev: [] });
+      cnt[e.id] = e.n = (cnt[e.id] || 0) + 1; fin[e.id] = e; l.ev.push(e);
+    });
+    const sum = function (es) { const f = es.filter(function (e) { return fin[e.id] === e; }), y = f.filter(function (e) { return e.r === '對'; }).length, n = f.filter(function (e) { return e.r === '錯'; }).length;
+      return { n: f.length, y: y, g: y + n, s: '答 ' + f.length + ' 題' + (y + n ? SEP + '答對 ' + y + ' / ' + (y + n) : SEP + '沒有固定答案') }; };
+    X.push({ k: 'head', bg: INK, c: [[cls_(s.cls) + ' ' + s.no + ' 號', s.u, sum(s.ev).s, s.s.slice(0, 16) + ' 上課'].filter(String).join(SEP)] });
+    L.forEach(function (l) {
+      const z = sum(l.ev);
+      X.push({ k: 'sub', bg: !z.g ? C_.no : z.y === z.g ? C_.ok : C_.bad, c: [l.lv + SEP + z.s] });
+      l.ev.forEach(function (e) { X.push({ k: 'row', c: ['', Utilities.formatDate(new Date(e.t), tz, 'HH:mm:ss'), '第 ' + e.n + ' 次', e.q, e.v, e.r || '—'] }); });
+    });
+  });
+  if (cut) X.push({ k: 'sub', end: 1, bg: C_.no, c: ['還有 ' + cut + ' 份比較早的沒有列出來。請在上面選班級、座號，或把時間縮短。'] });
+  paint_(A, 6, X, '這個範圍沒有上課作答。');
+}
+
+// 老師用：這一班最近幾天的練習
+function pracs_(b, cls) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(PRAC), n = sh ? sh.getLastRow() : 0;
+  if (n < 2) return { ok: 1, cls: cls, rows: [] };
+  const from = Math.max(2, n - 9999), since = Date.now() - Math.min(200, Math.max(1, Number(b.days) || 7)) * 86400000;
+  const rows = sh.getRange(from, 1, n - from + 1, PHEAD.length).getValues().filter(function (r) { return String(r[1]) === cls && new Date(r[0]).getTime() >= since; });
+  return { ok: 1, cls: cls, rows: rows.slice(-4000).map(function (r) { return { t: new Date(r[0]).getTime(), no: Number(r[2]), u: String(r[3]), a: String(r[4]), q: String(r[5]), v: String(r[6]), ok: r[7] === '對' ? 1 : 0, n: Number(r[8]), h: r[9] ? 1 : 0 }; }) };
+}
+
+function rows_(name) {
+  const sh = name && SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  if (!sh) return [];
+  const n = sh.getLastRow(), from = Math.max(2, n - 2999);
+  return n < 2 ? [] : sh.getRange(from, 1, n - from + 1, HEAD.length).getValues();
+}
+
+/* ===== Claude ===== */
+function key_() { return String(PropertiesService.getScriptProperties().getProperty('CLAUDE_KEY') || '').trim(); }
+
+const RULES = [
+  '你是「利歐」，一隻陪國中生上數學課的小狗助理。老師在教室用語音跟你說話，你的回答會投影並唸出來，全班學生都看得到。',
+  '用台灣的繁體中文和口語回答，1 到 3 句，最多 80 個字。不要用條列、標題、表情符號或 Markdown。坐標寫成 (3, −8)。',
+  '老師的話來自語音辨識，常有同音錯字。先猜他真正的意思，不要糾正他的用字。真的猜不出來，就用一句話反問。',
+  '什麼都可以問：數學、各科知識、生活常識、故事、點子。算式先在心裡算清楚再回答。不確定就說不確定，不要編造。',
+  '需要最新資訊（天氣、新聞、今天的事）才上網查。沒說地點的天氣，先問是哪裡。',
+  '內容要適合 12 到 15 歲的學生。色情、暴力細節、自我傷害、危險行為、毒品的問題，溫和地說這個不適合在課堂上談，請學生找老師或信任的大人聊。不評論學生個人，不要求任何人的個資。',
+  '被問到你是誰，要說你是 AI。',
+  '回傳 JSON，四個欄位：',
+  'say：要說的話。只是執行口令時留空字串。',
+  'do：要執行的口令，最多 4 個，照順序。口令要用「可用口令」的說法，數字可以換，例如「倒數三十秒」「第二組加一分」「三逗號八，向右移三單位」。沒有就給空陣列。',
+  'board：老師要你出題，或要把題目寫上黑板時，放完整題目，最多 80 字，裡面不要有答案。其他時候留空字串。坐標平移、象限、到軸距離這類題目，用 do 就好，不要用 board。',
+  'ans：board 那一題的答案，簡短。沒有 board 就留空字串。',
+  '老師還沒公布答案時，除非老師直接問你答案，不要說出黑板上那一題的答案。'
+].join('\n');
+
+function ask_(b) {
+  const key = key_(), q = String(b.q || '').trim().slice(0, 400);
+  if (!key) return { err: 'nokey' };
+  if (!q) return { err: 'ai' };
+  // 記今天問了幾次
+  const p = PropertiesService.getScriptProperties(), day = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm');
+  const used = String(p.getProperty('aiUsed') || '').split('|'), n = used[0] === day.slice(0, 10) ? Number(used[1]) || 0 : 0;
+  if (n >= DAILY) return { err: 'limit' };
+  p.setProperty('aiUsed', day.slice(0, 10) + '|' + (n + 1));
+
+  const msgs = [];
+  (Array.isArray(b.chat) ? b.chat : []).slice(-6).forEach(function (c) {
+    const u = String(c.q || '').slice(0, 200), a = String(c.a || '').slice(0, 300);
+    if (u && a) { msgs.push({ role: 'user', content: u }); msgs.push({ role: 'assistant', content: a }); }
+  });
+  msgs.push({ role: 'user', content: '現在時間：' + day + '（台灣）\n畫面：' + String(b.now || '').slice(0, 300) + '\n可用口令：' + String(b.cmds || '').slice(0, 1500) + '\n\n老師說：' + q });
+  const text = { type: 'string' };
+  const body = {
+    model: MODEL, max_tokens: 3000, system: RULES, messages: msgs,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: { type: 'object', additionalProperties: false, required: ['say', 'do', 'board', 'ans'],
+      properties: { say: text, do: { type: 'array', items: text }, board: text, ans: text } } } },
+    tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 2 }]
+  };
+  let r = post_(key, body);
+  // 有些帳號沒有開放上網查；拿掉再試一次
+  if (r.code === 400 && !/credit|billing/i.test(r.text)) { delete body.tools; r = post_(key, body); }
+  if (r.code !== 200) {
+    console.error(r.code, r.text.slice(0, 500));
+    if (r.code === 0) return { err: 'perm' };
+    if (/credit|billing/i.test(r.text)) return { err: 'money' };
+    return { err: r.code === 401 || r.code === 403 ? 'auth' : r.code === 429 || r.code >= 500 ? 'busy' : 'ai' };
+  }
+  const out = (JSON.parse(r.text).content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join('');
+  let o;
+  try { o = JSON.parse(out); } catch (x) { const m = out.match(/\{[^{}]*"say"[^{}]*\}/); try { o = JSON.parse(m[0]); } catch (y) { return { err: 'ai' }; } }
+  return { ok: 1, say: String(o.say || ''), do: Array.isArray(o.do) ? o.do.map(String).slice(0, 4) : [], board: String(o.board || ''), ans: String(o.ans || '') };
+}
+
+function post_(key, body) {
+  try {
+    const r = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21' }, payload: JSON.stringify(body) });
+    return { code: r.getResponseCode(), text: r.getContentText() };
+  } catch (x) { return { code: /permission|authoriz|權限|授權/i.test(String(x)) ? 0 : 599, text: String(x) }; }
+}
+
+// 在上方選這個，按「執行」：會要求授權，並在下面印出 Claude 的回答
+function 測試Claude() {
+  if (!key_()) { console.log('還沒有金鑰。請到左邊齒輪「專案設定 → 指令碼屬性」新增 CLAUDE_KEY。'); return; }
+  UrlFetchApp.fetch('https://api.anthropic.com/', { muteHttpExceptions: true });
+  const r = ask_({ q: '跟大家打個招呼，再說說為什麼天空是藍色的', now: '座位點名', cmds: '倒數三十秒' });
+  console.log(r.ok ? '成功！Claude 說：' + r.say : '沒有成功，原因代號：' + r.err + '。上面那一行紅字是詳細訊息。');
+}
