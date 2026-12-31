@@ -63,15 +63,57 @@ footer{margin-top:24px;color:var(--soft)}
 #leo .open,#leo .joy{display:none}#leo .open{transform-origin:525px 341px}
 #leo .hearts{display:none}#leo[data-s=pet] .hearts{display:block}#leo .ht{animation:float 1.1s ease-out infinite both}@keyframes float{0%{opacity:0;transform:translateY(30px)}25%{opacity:1}100%{opacity:0;transform:translateY(-70px)}}
 </style>
+<style>
+/* 國小版：明亮可愛 */
+:root{color-scheme:light;--bg:#fff6d6;--deep:#fff;--ink:#2d2a4a;--soft:#6b6789;--x:#ff8a3d;--red:#e24a3b;--wood:#ff8a3d;--wood2:#e2621a}
+body{background:linear-gradient(180deg,#9fdcff 0,#d8f1ff 300px,#fff6d6 100%) fixed;color:var(--ink)}
+button{border-radius:16px;border-color:#4aa8ff;color:#2b7fd1;background:#fff;font-weight:700}
+button:hover{background:#eef7ff}
+header{background:linear-gradient(#ffa452,#ff7d32);color:#fff;border:0;border-radius:0 0 22px 22px;box-shadow:0 4px 0 #e2621a}
+h1{text-shadow:0 2px 0 #d9561566}
+nav a{border-radius:14px}nav a:hover{background:#ffffff33}
+#top{background:#fff;border-radius:26px;border:0;box-shadow:0 6px 0 #0000001a;margin-top:14px;padding:6px 18px 18px}
+#say{color:#ff5c93;font-weight:700}
+#stat .bn,#stat>span{background:#fff4dc;border-radius:99px;padding:2px 12px;font-weight:700}
+.star{stroke:#f0a500}.star.on{fill:#ffc93c;stroke:#f0a500}
+.main{background:#ff8a3d;color:#fff;border-radius:16px;box-shadow:0 4px 0 #d9621a}
+#you{color:var(--soft)}#you button{color:#2b7fd1;background:none}
+#wear,#book{background:#fff;border-radius:26px;padding:16px;margin-top:16px;box-shadow:0 6px 0 #0000001a}
+#wear h2,#book h2{font-size:28px;color:#ff5c93}
+#wear li button{background:#f3faff;border:3px solid #cfe8ff;color:var(--ink)}
+#wear li button[aria-pressed=true]{border-color:#ff8a3d}
+#msg{color:#ff5c93;font-weight:700}
+#book ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:14px 8px;margin-top:12px;padding:0}
+#book li{display:grid;justify-items:center;gap:4px;font-size:15px;text-align:center;color:var(--soft)}#book li b{color:var(--ink);font-size:16px}
+#book li i{font-style:normal;font-size:13px;background:#ff6fa5;color:#fff;border-radius:99px;padding:0 7px}
+#book .sum{color:var(--soft)}
+.all{gap:18px 28px}
+.all section{background:#fff;border-radius:26px;padding:14px 14px 10px;box-shadow:0 6px 0 #0000001a}
+.all h2{border:0;font-size:30px;display:flex;align-items:baseline;gap:4px;padding-bottom:2px}
+#s1a h2{color:#ff6fa5}#s1b h2{color:#4aa8ff}#s2a h2{color:#3a9e4a}#s4a h2{color:#b57bff}
+small{color:var(--soft)}
+ol{border:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:8px 0}
+ol a{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-items:center;margin:0;padding:10px;border-radius:18px;background:#f3faff;border:3px solid #dbeeff;min-height:76px;gap:2px 10px}
+ol a:hover{background:#e6f4ff}ol a:active{transform:translateY(2px)}
+ol b{grid-row:span 2;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#4aa8ff;color:#fff;font-size:22px;box-shadow:0 3px 0 #2b7fd1}
+#s1a ol b{background:#ff6fa5;box-shadow:0 3px 0 #d94b83}#s2a ol b{background:#5cc96b;box-shadow:0 3px 0 #3a9e4a}#s4a ol b{background:#b57bff;box-shadow:0 3px 0 #8d55dd}
+ol span{font-size:19px;line-height:1.25;font-weight:700}
+ol em{font-size:15px;display:flex;align-items:center;gap:3px;min-height:20px}ol em .star{width:18px;height:18px}
+ol a:hover span{text-decoration:none}
+@media(max-width:560px){#top{grid-template-columns:104px minmax(0,1fr);gap:4px 12px;padding:4px 14px 14px}.dog{padding-top:10px}#say{font-size:19px;line-height:1.4}#stat{gap:6px;margin:6px 0 8px}#stat .bn,#stat>span{font-size:16px;padding:1px 10px}#top .row{gap:8px}#top .row button,#top .row .main{min-height:44px;padding:4px 12px;font-size:17px}#you{font-size:16px;margin-top:8px}}
+footer{text-align:center}
+@media(max-width:380px){ol{grid-template-columns:minmax(0,1fr)}}
+</style>
 </head>
 <body>
 <header><h1>利歐闖關</h1><nav aria-label="學期"><a href="#s1a">一上</a><a href="#s1b">一下</a><a href="#s2a">二上</a><a href="#s4a">四上</a></nav></header>
 <main>
 <div id="top">
   <div class="dog" id="leo" data-s="idle"><svg viewBox="0 0 753 667" aria-hidden="true" fill="none" stroke="#1b2145" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(753 0) scale(-1 1)"><g class="bob"><g class="tail"><path stroke-width="105" d="M196 392Q74 374 73 296Q75 214 141 213Q192 215 193 262Q192 279 181 286"/><path stroke="#dc9650" stroke-width="52" d="M196 392Q74 374 73 296Q75 214 141 213Q192 215 193 262Q192 279 181 286"/></g><path fill="#b97330" d="M262 520L272 633H314Q337 631 333 606L326 520ZM420 520V612Q420 633 441 633H480V520Z"/><path fill="#dc9650" d="M176 490V612Q176 633 198 633H266L258 510Z"/><path class="paw" fill="#dc9650" d="M480 505V633H551Q576 631 572 606Q562 585 564 480Z"/><path fill="#dc9650" d="M400 327H290Q160 327 157 430Q157 545 232 545Q290 531 360 532Q430 535 470 540Q562 540 575 435L560 330Z"/><path fill="#f0402f" d="M412 385Q412 424 470 442Q525 456 580 442Q638 424 638 385Z"/><circle cx="525" cy="459" r="27" stroke-width="19" fill="#ffd02e"/><g class="head"><g class="eL"><path fill="#dc9650" d="M351 220L355 60Q358 32 384 40L500 114L470 200Z"/><path fill="#f5a79b" stroke="none" d="M379 78L438 116L374 162Z"/></g><g class="eR"><path fill="#dc9650" d="M699 220L695 60Q692 32 666 40L550 114L580 200Z"/><path fill="#f5a79b" stroke="none" d="M671 78L612 116L676 162Z"/></g><ellipse cx="525" cy="254" rx="191" ry="151" fill="#dc9650"/><clipPath id="c4f"><ellipse cx="525" cy="254" rx="178" ry="138"/></clipPath><path clip-path="url(#c4f)" fill="#fff0d8" stroke="none" d="M330 290Q350 266 383 266Q415 268 443 298Q480 252 525 252Q570 252 607 298Q635 268 667 266Q700 266 720 290V420H330Z"/><g stroke="none"><ellipse cx="451" cy="166" rx="28" ry="17" fill="#fff0d8"/><ellipse cx="599" cy="166" rx="28" ry="17" fill="#fff0d8"/><ellipse cx="399" cy="318" rx="29" ry="19" fill="#f8b49e"/><ellipse cx="652" cy="318" rx="29" ry="19" fill="#f8b49e"/><g class="lid"><ellipse cx="446" cy="234" rx="27" ry="35" fill="#1b2145"/><circle cx="455" cy="221" r="12" fill="#fff"/><ellipse cx="604" cy="234" rx="27" ry="35" fill="#1b2145"/><circle cx="613" cy="221" r="12" fill="#fff"/></g></g><path class="joy" stroke-width="18" d="M418 244Q446 206 474 244M576 244Q604 206 632 244"/><g class="open"><path fill="#8d2636" stroke-width="16" d="M492 341Q525 353 558 341Q556 384 525 384Q494 384 492 341Z"/><path fill="#ff8c86" stroke="none" d="M506 370Q525 356 544 370Q538 377 525 377Q512 377 506 370Z"/></g><path stroke-width="18" d="M480 333Q503 362 525 320Q547 362 570 333"/><ellipse cx="525" cy="287" rx="29" ry="21" fill="#1b2145" stroke="none"/></g></g><g class="hearts" fill="#ff6f86" stroke="#1b2145" stroke-width="3"><g class="ht" style="animation-delay:0s"><path transform="translate(330 60) scale(2.2)" d="M0 14C-26 -4 -20 -26 -7 -24Q-1 -23 0 -15Q1 -23 7 -24C20 -26 26 -4 0 14Z"/></g><g class="ht" style="animation-delay:0.35s"><path transform="translate(740 120) scale(1.7)" d="M0 14C-26 -4 -20 -26 -7 -24Q-1 -23 0 -15Q1 -23 7 -24C20 -26 26 -4 0 14Z"/></g><g class="ht" style="animation-delay:0.7s"><path transform="translate(290 190) scale(1.4)" d="M0 14C-26 -4 -20 -26 -7 -24Q-1 -23 0 -15Q1 -23 7 -24C20 -26 26 -4 0 14Z"/></g></g></g></svg></div>
-  <div><p id="say"></p><div id="stat"></div><div class="row"><a id="last" class="main" hidden></a><button id="dress" aria-expanded="false" aria-controls="wear">幫利歐換裝</button></div><p id="you"></p></div>
+  <div><p id="say"></p><div id="stat"></div><div class="row"><a id="last" class="main" hidden></a><button id="dress" aria-expanded="false" aria-controls="wear">幫利歐換裝</button><button id="bk" aria-expanded="false" aria-controls="book">貼紙簿</button></div><p id="you"></p></div>
 </div>
 <section id="wear" hidden><h2>利歐的衣櫃</h2><p id="msg" role="status"></p><ul></ul></section>
+<section id="book" hidden><h2>我的貼紙簿</h2><p class="sum"></p><ul></ul></section>
 <div class="all">
 <section id="s1a" aria-labelledby="h1a"><h2 id="h1a">一上<small>一年級上學期</small></h2><ol><li><a href="../1a/1/#p" data-k="es/1a/1" data-n="5" data-t="一上 1 數到 10"><b>1</b><span>數到 10</span><em></em></a></li><li><a href="../1a/2/#p" data-k="es/1a/2" data-n="5" data-t="一上 2 比長短"><b>2</b><span>比長短</span><em></em></a></li><li><a href="../1a/3/#p" data-k="es/1a/3" data-n="5" data-t="一上 3 分與合"><b>3</b><span>分與合</span><em></em></a></li><li><a href="../1a/4/#p" data-k="es/1a/4" data-n="5" data-t="一上 4 順序和多少"><b>4</b><span>順序和多少</span><em></em></a></li><li><a href="../1a/5/#p" data-k="es/1a/5" data-n="5" data-t="一上 5 數到 30"><b>5</b><span>數到 30</span><em></em></a></li><li><a href="../1a/6/#p" data-k="es/1a/6" data-n="5" data-t="一上 6 加一加"><b>6</b><span>加一加</span><em></em></a></li><li><a href="../1a/7/#p" data-k="es/1a/7" data-n="5" data-t="一上 7 認識形狀"><b>7</b><span>認識形狀</span><em></em></a></li><li><a href="../1a/8/#p" data-k="es/1a/8" data-n="5" data-t="一上 8 減一減與加減應用"><b>8</b><span>減一減與加減應用</span><em></em></a></li><li><a href="../1a/9/#p" data-k="es/1a/9" data-n="5" data-t="一上 9 讀鐘錶"><b>9</b><span>讀鐘錶</span><em></em></a></li></ol></section>
 <section id="s1b" aria-labelledby="h1b"><h2 id="h1b">一下<small>一年級下學期</small></h2><ol><li><a href="../1b/1/#p" data-k="es/1b/1" data-n="5" data-t="一下 1 數到 100"><b>1</b><span>數到 100</span><em></em></a></li><li><a href="../1b/2/#p" data-k="es/1b/2" data-n="5" data-t="一下 2 18 以內的加法"><b>2</b><span>18 以內的加法</span><em></em></a></li><li><a href="../1b/3/#p" data-k="es/1b/3" data-n="5" data-t="一下 3 長度"><b>3</b><span>長度</span><em></em></a></li><li><a href="../1b/4/#p" data-k="es/1b/4" data-n="5" data-t="一下 4 18 以內的減法"><b>4</b><span>18 以內的減法</span><em></em></a></li><li><a href="../1b/5/#p" data-k="es/1b/5" data-n="5" data-t="一下 5 圖形和形體"><b>5</b><span>圖形和形體</span><em></em></a></li><li><a href="../1b/6/#p" data-k="es/1b/6" data-n="5" data-t="一下 6 幾月幾日"><b>6</b><span>幾月幾日</span><em></em></a></li><li><a href="../1b/7/#p" data-k="es/1b/7" data-n="5" data-t="一下 7 錢幣"><b>7</b><span>錢幣</span><em></em></a></li><li><a href="../1b/8/#p" data-k="es/1b/8" data-n="5" data-t="一下 8 二位數的加減"><b>8</b><span>二位數的加減</span><em></em></a></li><li><a href="../1b/9/#p" data-k="es/1b/9" data-n="5" data-t="一下 9 做紀錄"><b>9</b><span>做紀錄</span><em></em></a></li></ol></section>
@@ -101,7 +143,11 @@ $('dress').onclick=()=>openW($('wear').hidden);
 document.querySelectorAll('a[data-k]').forEach(a=>a.addEventListener('click',()=>{try{localStorage.setItem('esMathLast',a.dataset.k)}catch{}}));
 dog.onclick=()=>{act('pet');LEO.sfx('tap')};
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-LEO.dress(svg);stats();if(location.hash==='#closet'){openW(true);scrollTo(0,0)}
+const book=()=>{const S=FUN.STK,D2=LEO.D.stk||{};$('book').querySelector('.sum').textContent=`收集了 ${FUN.have()} / ${S.length} 張。每過一關，利歐就送你一張貼紙。星星越多，越容易拿到稀有的。`;
+  $('book').querySelector('ul').innerHTML=S.map(k=>D2[k.id]?`<li>${FUN.html(k,60)}<b>${k.n}</b>${D2[k.id]>1?`<i>×${D2[k.id]}</i>`:''}</li>`:`<li><span class="stk no" style="--z:60px"><span>？</span></span>${['','普通','稀有','超稀有'][k.r]}</li>`).join('');$('bk').textContent=`貼紙簿 ${FUN.have()}/${S.length}`};
+const openB=o=>{$('book').hidden=!o;$('bk').setAttribute('aria-expanded',o);if(o){book();$('book').scrollIntoView({behavior:'smooth'})}};
+$('bk').onclick=()=>openB($('book').hidden);
+LEO.dress(svg);stats();book();if(location.hash==='#closet'){openW(true);scrollTo(0,0)}if(location.hash==='#book')openB(true)
 </script>
 </body>
 </html>

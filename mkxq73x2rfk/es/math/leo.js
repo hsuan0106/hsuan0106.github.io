@@ -52,3 +52,38 @@ const LEO=(()=>{
   const STAR=on=>`<svg class="star ${on?'on':''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5L14.9 9L21.8 9.7L16.6 14.4L18.1 21.3L12 17.7L5.9 21.3L7.4 14.4L2.2 9.7L9.1 9Z"/></svg>`;
   setTimeout(flush,1500);
   return{D,save,today,ITEMS,layer,dress,sfx,me,setMe,who,log,ev,flush,boom,BONE,STAR,see,call,get state(){return state}}})();
+
+/* 國小版：貼紙、彩帶、鼓勵話 */
+const FUN=(()=>{
+  const D=LEO.D;D.stk=D.stk||{};
+  /* r：1 普通、2 稀有、3 超稀有 */
+  const STK=[
+    ['dog','🐶','小狗',1],['cat','🐱','小貓',1],['bun','🐰','兔子',1],['bear','🐻','小熊',1],['panda','🐼','熊貓',1],['koala','🐨','無尾熊',1],['frog','🐸','青蛙',1],['chick','🐥','小雞',1],['peng','🐧','企鵝',1],['turt','🐢','烏龜',1],
+    ['apple','🍎','蘋果',1],['straw','🍓','草莓',1],['melon','🍉','西瓜',1],['donut','🍩','甜甜圈',1],['ice','🍦','冰淇淋',1],['sun','🌻','向日葵',1],['rain','🌈','彩虹',1],['star','⭐','星星',1],['ball','🎈','氣球',1],['car','🚗','小汽車',1],
+    ['uni','🦄','獨角獸',2],['dolp','🐬','海豚',2],['lion','🦁','獅子',2],['tiger','🐯','老虎',2],['rock','🚀','火箭',2],['horse','🎠','旋轉木馬',2],['cake','🍰','蛋糕',2],['bfly','🦋','蝴蝶',2],['octo','🐙','章魚',2],['train','🚂','火車',2],
+    ['drag','🐉','神龍',3],['crown','👑','皇冠',3],['gem','💎','鑽石',3],['cup','🏆','獎盃',3],['shine','🌟','閃亮星',3],['dino','🦖','恐龍',3]
+  ].map(([id,e,n,r])=>({id,e,n,r}));
+  const RN=['','普通','稀有','超稀有'];
+  /* 星星越多，越容易抽到稀有的 */
+  function draw(stars){const p=stars>=3?[60,30,10]:stars===2?[75,20,5]:[88,10,2],x=Math.random()*100,r=x<p[0]?1:x<p[0]+p[1]?2:3,L=STK.filter(s=>s.r===r),s=L[Math.floor(Math.random()*L.length)];
+    const isNew=!D.stk[s.id];D.stk[s.id]=(D.stk[s.id]||0)+1;LEO.save();return{...s,isNew,n2:D.stk[s.id]}}
+  const html=(s,size=72)=>`<span class="stk r${s.r}" style="--z:${size}px"><span>${s.e}</span></span>`;
+  const have=()=>STK.filter(s=>D.stk[s.id]).length;
+  const CSS=`.stk{--z:72px;display:inline-grid;place-items:center;width:var(--z);height:var(--z);border-radius:50%;background:#e8f6ff;border:calc(var(--z)*.07) solid #fff;box-shadow:0 3px 0 #0000001f,0 6px 14px #00000022;font-size:calc(var(--z)*.52);line-height:1;position:relative;overflow:hidden;flex:none}
+.stk.r2{background:radial-gradient(circle at 35% 30%,#f3e1ff,#c79bff)}
+.stk.r3{background:radial-gradient(circle at 35% 30%,#fff7c2,#ffc93c);border-color:#fff3a8}
+.stk.r3::after{content:'';position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 40%,#ffffffcc 50%,transparent 60%);animation:shine 2.4s ease-in-out infinite}
+@keyframes shine{from{transform:translateX(-60%)}to{transform:translateX(60%)}}
+.stk.no{background:#eef0f4;filter:grayscale(1);opacity:.55}.stk.no span{font-size:.6em;color:#9aa0ad;font-weight:700}
+.fx{position:fixed;pointer-events:none;z-index:45;font-weight:700;line-height:1}`;
+  const st=document.createElement('style');st.textContent=CSS;document.head.append(st);
+  const reduce=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+  /* 從一個點噴出彩色小紙片和星星 */
+  function burst(x,y,n=16){if(reduce())return;const K=['#ff6fa5','#ffc93c','#4aa8ff','#5cc96b','#ff8a3d','#b57bff'];
+    for(let i=0;i<n;i++){const p=document.createElement('i'),a=Math.PI*2*i/n+Math.random()*.4,d=50+Math.random()*60,star=i%4===0;p.className='fx';
+      p.style.cssText=`left:${x}px;top:${y}px;width:${star?18:9}px;height:${star?18:9}px;border-radius:${star?0:'50%'};background:${star?'none':K[i%6]};color:${K[i%6]};font-size:18px;margin:-5px`;if(star)p.textContent='★';
+      document.body.append(p);p.animate([{transform:'translate(0,0) scale(.4)',opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d-20}px) scale(1) rotate(${Math.random()*300}deg)`,opacity:1,offset:.7},{transform:`translate(${Math.cos(a)*d*1.1}px,${Math.sin(a)*d+30}px) scale(.8)`,opacity:0}],{duration:900+Math.random()*300,easing:'cubic-bezier(.2,.7,.4,1)'}).onfinish=()=>p.remove()}}
+  const GOOD=['答對了！','好棒！','你好厲害！','太讚了！','完全正確！','利歐好開心！','做得好！','一百分！'];
+  const cheer=combo=>combo>=5?`連對 ${combo} 題！停不下來！`:combo>=3?`連對 ${combo} 題！好強！`:GOOD[Math.floor(Math.random()*GOOD.length)];
+  return{STK,RN,draw,html,have,burst,cheer,reduce}
+})();
