@@ -43,7 +43,7 @@ body.play.quiz main{align-items:start;max-width:940px;padding-top:8px;padding-bo
 .warn{color:var(--red)}
 `;document.head.append(st);document.body.classList.add('play');
 const G=D.u[UID]=D.u[UID]||{s:{},m:{}},LV=[];
-for(let t=0;t<5;t++){if(!(lens[t]>=N))continue;S.tab=t;S.i[t]=0;fresh();if(!$('check').hidden)LV.push(t)}
+for(const t of[0,1,2,3,4,...(PL.adv?[PL.adv]:[])]){if(!(lens[t]>=N))continue;S.tab=t;S.i[t]=0;fresh();if(!$('check').hidden)LV.push(t)}
 const pg=document.createElement('div');pg.id='pg';document.body.prepend(pg);
 const dog=$('leo'),home=document.createElement('div');dog.removeAttribute('aria-label');dog.setAttribute('aria-hidden','true');dog.tabIndex=-1;LEO.dress(dog.querySelector('svg'));
 const put=(sel,cls)=>{const b=pg.querySelector(sel);b.append(dog)};

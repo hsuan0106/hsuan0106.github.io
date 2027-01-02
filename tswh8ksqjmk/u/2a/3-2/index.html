@@ -488,16 +488,22 @@ demo:[['f(x)=x^2+5x+6','要分解的式子。'],['Factor(f)','(x＋2)(x＋3)。'
 /* ===== 每個活動補到 20 題 ===== */
 {const M=[],A=[[{"k":"tn","m":"14","s":"9"},{"k":"tn","m":"27","s":"-12"},{"k":"tn","m":"-10","s":"9"},{"k":"tn","m":"-10","s":"-3"},{"k":"tn","m":"48","s":"19"},{"k":"tn","m":"6","s":"7"},{"k":"tn","m":"32","s":"-12"},{"k":"tn","m":"-20","s":"8"},{"k":"tn","m":"-33","s":"-8"},{"k":"tn","m":"56","s":"18"},{"k":"tn","m":"10","s":"7"},{"k":"tn","m":"15","s":"-8"},{"k":"tn","m":"-50","s":"5"},{"k":"tn","m":"-28","s":"-3"},{"k":"tn","m":"36","s":"12"}],[{"k":"cr","e":"x^2+14x+13"},{"k":"cr","e":"x^2-6x+9"},{"k":"cr","e":"x^2+12x+35"},{"k":"cr","e":"x^2-15x+50"},{"k":"cr","e":"x^2+8x+12"},{"k":"cr","e":"x^2+13x+12"},{"k":"cr","e":"x^2-11x+30"},{"k":"cr","e":"x^2+10x+24"},{"k":"cr","e":"x^2-19x+90"},{"k":"cr","e":"x^2+3x+2"},{"k":"cr","e":"x^2+10x+9"},{"k":"cr","e":"x^2-11x+24"},{"k":"cr","e":"x^2+8x+15"},{"k":"cr","e":"x^2-16x+60"},{"k":"cr","e":"x^2+15x+14"}],[{"k":"cr","e":"x^2+3x-4"},{"k":"cr","e":"x^2-7x-18"},{"k":"cr","e":"x^2+x-90"},{"k":"cr","e":"x^2-8x-33"},{"k":"cr","e":"x^2+4x-60"},{"k":"cr","e":"x^2+2x-15"},{"k":"cr","e":"x^2-8x-9"},{"k":"cr","e":"x^2+x-20"},{"k":"cr","e":"x^2-10x-11"},{"k":"cr","e":"x^2+6x-27"},{"k":"cr","e":"x^2+8x-9"},{"k":"cr","e":"x^2-2x-15"},{"k":"cr","e":"x^2-15x-16"},{"k":"cr","e":"x^2+9x-52"},{"k":"cr","e":"x^2+5x-6"}],[{"k":"on","e":"3x^2+10x+3","d":"x+3"},{"k":"cr","e":"5x^2+14x+9"},{"k":"cr","e":"4x^2-12x+8"},{"k":"cr","e":"9x^2+9x-70"},{"k":"cr","e":"5x^2-x-6"},{"k":"cr","e":"8x^2-5x-3"},{"k":"on","e":"2x^2+15x+7","d":"x+7"},{"k":"cr","e":"6x^2+11x+5"},{"k":"cr","e":"3x^2-14x+11"},{"k":"cr","e":"7x^2+7x-14"},{"k":"cr","e":"6x^2-x-7"},{"k":"cr","e":"4x^2-12x-7"},{"k":"on","e":"6x^2+7x+1","d":"x+1"},{"k":"cr","e":"4x^2+7x+3"}],[{"k":"cr","e":"-x^2+2x+8"},{"k":"cr","e":"6x^2+25x+11"},{"k":"cr","e":"(x+2)(x-3)-6"},{"k":"cr","e":"-x^2+6x+16"},{"k":"cr","e":"4x^2+20x+9"},{"k":"cr","e":"(x+1)(x-7)-9"},{"k":"cr","e":"-x^2+9x+22"},{"k":"cr","e":"4x^2+26x+22"},{"k":"cr","e":"(x+3)(x-5)-9"},{"k":"cr","e":"-x^2+6x+27"},{"k":"cr","e":"8x^2+60x+28"},{"k":"cr","e":"(x+6)(x-1)-8"},{"k":"cr","e":"-x^2+3x+10"},{"k":"cr","e":"4x^2+19x+15"}]];U.acts.forEach((a,t)=>a.q=[...a.q,...(M[t]||[]),...(A[t]||[])].slice(0,20))}
 const says=U.says.map(([t,ok,w])=>({t,ok,w}));
-const names=[...U.acts.map(a=>a.n),'判斷說法','問問大家','老師出題'];
-const lens=[...U.acts.map(a=>a.q.length),says.length,0,0];
-let S={tab:0,i:[0,0,0,0,0,0,0,0],free:'',fn:0,own:null,on:0,cnt:0,score:[0,0,0,0],votes:says.map(()=>[0,0])};
+/* ===== 進階題 ===== */
+const AT=8,ADV=[{"p":"x^2＋kx＋12 可以分解成 (x＋a)(x＋b)，a、b 都是正整數。","q":"k 有幾種可能？","kind":"n","a":["3"],"st":["12＝1×12＝2×6＝3×4","k＝13、8、7","答案：[[3 種]]"],"hint":"a×b＝12，k＝a＋b。","u":"種"},{"q":"a、b 各是多少？","kind":"n","in":["a＝","b＝"],"a":["1","-3"],"st":["ab＝−3","3b＋2a＝−7","b＝−3，a＝1：−9＋2＝−7","答案：[[a＝1，b＝-3]]"],"hint":"ab＝−3，把可能的都試試看。","big":"6x^2−7x−3＝(3x＋a)(2x＋b)"},{"q":"a、b 各是多少？","kind":"n","in":["a＝","b＝"],"a":["3","-8"],"st":["相乘是 −24，相加是 −5","3 和 −8","答案：[[a＝3，b＝-8]]"],"hint":"一正一負，負的絕對值比較大。","big":"x^2−5x−24＝(x＋a)(x＋b)，a＞b。"},{"p":"x＋5 是 2x^2＋kx−15 的因式。","q":"k 是多少？","kind":"n","in":["k＝"],"a":["7"],"st":["另一個因式是 2x−3","(x＋5)(2x−3)＝2x^2＋7x−15","答案：[[k＝7]]"],"hint":"首項 2x^2，常數項 −15，另一個因式是什麼？"},{"p":"把 x^4−5x^2＋4 分解到不能再分解。","q":"答案是哪一個？","kind":"c","o":["(x^2−1)(x^2−4)","(x＋1)(x−1)(x＋2)(x−2)","(x−1)^2(x−2)^2","(x^2＋1)(x^2＋4)"],"a":1,"st":["把 x^2 看成一個數：(x^2−1)(x^2−4)","兩個都可以再用平方差","答案：[[B]]"],"hint":"先把 x^2 看成 A。"},{"q":"a、b 各是多少？","kind":"n","in":["a＝","b＝"],"a":["-1","-2"],"st":["設 A＝x＋1：A^2−5A＋6＝(A−2)(A−3)","(x＋1−2)(x＋1−3)","＝(x−1)(x−2)","答案：[[a＝-1，b＝-2]]"],"hint":"把 x＋1 看成 A。","big":"(x＋1)^2−5(x＋1)＋6＝(x＋a)(x＋b)，a＞b。"},{"p":"長方形的面積是 3x^2＋10x＋8，長是 3x＋4。","q":"周長是多少？","kind":"n","in":["x 係數＝","常數項＝"],"a":["8","12"],"st":["3x^2＋10x＋8＝(3x＋4)(x＋2)，寬是 x＋2","周長：2(4x＋6)＝8x＋12","答案：[[x 係數＝8，常數項＝12]]"],"hint":"先分解，找出寬。"},{"p":"x^2−x−6 和 x^2−9 有一個一次的公因式 x＋k。","q":"k 是多少？","kind":"n","in":["k＝"],"a":["-3"],"st":["x^2−x−6＝(x−3)(x＋2)","x^2−9＝(x＋3)(x−3)","公因式是 x−3","答案：[[k＝-3]]"],"hint":"兩個都先分解。"},{"q":"a、b 各是多少？","kind":"n","in":["a＝","b＝"],"a":["3","-5"],"st":["先提 2：2(x^2−2x−15)","相乘 −15，相加 −2：3 和 −5","答案：[[a＝3，b＝-5]]"],"hint":"先提公因數 2。","big":"2x^2−4x−30＝2(x＋a)(x＋b)，a＞b。"},{"p":"m 是 1 到 20 的整數，x^2＋x−m 可以用整數做十字交乘。","q":"m 有幾個？","kind":"n","a":["4"],"st":["兩數相加是 1，相乘是 −m：(k＋1) 和 −k","m＝k(k＋1)＝2、6、12、20","答案：[[4 個]]"],"hint":"兩個數一正一負，正的只多 1。","u":"個"},{"q":"x^2＋x−6 的值是多少？","kind":"n","in":["＝"],"a":["9696"],"st":["＝(x＋3)(x−2)","101×96＝9696","答案：[[9696]]"],"hint":"先分解再代，比較好算。","big":"x＝98"},{"p":"分解 x^2＋bx＋c 時，甲看錯 b，得到 (x＋2)(x−9)。乙看錯 c，得到 (x＋4)(x−1)。","q":"正確的是 (x＋m)(x＋n)，m＞n。m、n 各是多少？","kind":"n","in":["m＝","n＝"],"a":["6","-3"],"st":["甲的 c 是對的：−18","乙的 b 是對的：3","x^2＋3x−18＝(x＋6)(x−3)","答案：[[m＝6，n＝-3]]"],"hint":"甲只看錯 b，所以他的 c 可以用。"}];
+const NAV=[0,1,2,3,4,8,5,6,7];
+/* 紀錄裡用的純文字題目 */
+const ADT=i=>{const q=ADV[i],w=s=>/^[\dxyab.]+$/.test(s)?s:'('+s+')';return[q.p||q.big,q.q].filter(Boolean).join(' ').replace(/\n/g,'，').replace(/\{([^{}|]+)\|([^{}|]+)\}/g,(m,a,b)=>w(a)+'/'+w(b)).replace(/\^\(([^()]+)\)/g,(m,a)=>a.length>2?m:'^'+a)};
+for(const q of ADV)if(q.svg){const h=q.svg;delete q.svg;q.fig=()=>h}
+const names=[...U.acts.map(a=>a.n),'判斷說法','問問大家','老師出題','進階題'];
+const lens=[...U.acts.map(a=>a.q.length),says.length,0,0,ADV.length];
+let S={tab:0,i:[0,0,0,0,0,0,0,0,0],free:'',fn:0,own:null,on:0,cnt:0,score:[0,0,0,0],votes:says.map(()=>[0,0])};
 let ans=null,shown=false,msg='',step=0,inp=['','','',''],labV=null;
 const save=()=>{if(!STU&&!TEA&&!PLAY)try{localStorage.setItem(U.key,JSON.stringify(S))}catch{}};
 const rnd=n=>Math.floor(Math.random()*n),nz=(a,b)=>{let v=0;while(!v)v=a+rnd(b-a+1);return v};
 const ITS=new Map();
 /* 題目的資料變成一題；讀不懂就是 null */
 const mkIt=q=>{if(!q||q.k==='t')return null;if(!q.k)return{st:[],...q};const j=JSON.stringify(q);if(!ITS.has(j)){let z=null;try{z=U.build(q)}catch{}ITS.set(j,z&&{st:[],...z})}return ITS.get(j)};
-const itOf=(t,i)=>t<5?mkIt(U.acts[t].q[i]):t===7?mkIt(S.own):null;
+const itOf=(t,i)=>t===AT?mkIt(ADV[i]):t<5?mkIt(U.acts[t].q[i]):t===7?mkIt(S.own):null;
 const now0=()=>itOf(S.tab,S.i[S.tab]);
 /* 答案寫成一行字；手機送出的也用同一種寫法 */
 const fv=(v,q)=>U.dec||q?.dec?dcf(v):f(v);
@@ -567,9 +573,9 @@ function panel(){
   $('title').textContent=STU&&L.wait?'準備好了':names[t];$('ask').innerHTML=ask;$('extra').innerHTML=ex;
   $('say').innerHTML=msg||(q?.note&&!STU?mt(q.note):'');
   const n=allSteps().length,sb=$('stepBtn');sb.hidden=STU||shown||!n;sb.textContent=step?'下一步':'一步一步看';
-  $('check').hidden=STU?L.wait||shown:!q||shown;$('prev').hidden=$('next').hidden=t>5;$('reveal').hidden=t===6||t===7&&!S.own||shown;$('reveal').textContent=t===5?'揭曉':'看答案';
-  $('prev').disabled=!i;$('next').disabled=i>=lens[t]-1;$('count').textContent=t>5?'':`第 ${i+1} 題，共 ${lens[t]} 題`;
-  $('nav').innerHTML=names.map((n,k)=>`<button data-t="${k}" aria-current="${k===t}">${n}</button>`).join('');
+  $('check').hidden=STU?L.wait||shown:!q||shown;$('prev').hidden=$('next').hidden=t>5&&t!==AT;$('reveal').hidden=t===6||t===7&&!S.own||shown;$('reveal').textContent=t===5?'揭曉':'看答案';
+  $('prev').disabled=!i;$('next').disabled=i>=lens[t]-1;$('count').textContent=t>5&&t!==AT?'':`第 ${i+1} 題，共 ${lens[t]} 題`;
+  $('nav').innerHTML=NAV.map(k=>`<button data-t="${k}" aria-current="${k===t}">${names[k]}</button>`).join('');
   if(STU){document.body.classList.add('noboard');if($('idea')){$('idea').value=draft;$('idea').disabled=shown}for(const d of['ax','ay','az','aw'])if($(d))$(d).disabled=shown}else{document.body.classList.toggle('talk',t===6||t===7&&o?.k==='t');document.body.classList.toggle('own',t===7);document.body.classList.toggle('wide',!!q&&(!!q.wide||t===7||!!q.st.length&&(shown||step>0)))}
   live()}
 const right=()=>{const q=now0();return q?showA(q):''};
@@ -830,7 +836,7 @@ function countdown(n,wait){if(wait){n=Math.max(1,Math.min(3600,Math.round(n)));t
 $('tgo').onclick=()=>{if(clock){stopClock();push();return}const n=(+$('tmin').value||0)*60+(+$('tsec').value||0);if(n>0)countdown(n);else talk('先填要倒數幾分幾秒。')};
 $('timer').onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&!clock)$('tgo').click()};
 const press=(id,no)=>{const b=$(id);if(b.hidden||b.disabled){talk(no);return false}b.click();return true};
-const tabs=[...U.acts.map(a=>a.r),/判斷說法|判斷/,/問問大家|自由/,/老師出題/];
+const tabs=[...U.acts.map(a=>a.r),/判斷說法|判斷/,/問問大家|自由/,/老師出題/,/進階/];
 /* 從一句話找出時間長度（秒）；沒有就回 0 */
 function secondsIn(raw){const d=digits(raw.replace(/([一二兩三四五六七八九十\d]+)個半/g,'$1點五').replace(/\s/g,'').replace(/半分鐘?/g,'三十秒').replace(/一刻鐘/g,'十五分鐘').replace(/半(個)?小時/g,'三十分鐘'));let k=0,m;
   if(m=d.match(/(\d+(?:\.\d+)?)(?:分半|分鐘半)/))k+=+m[1]*60+30;else if(m=d.match(/(\d+(?:\.\d+)?)分/))k+=m[1]*60;if(m=d.match(/(\d+)秒/))k+=+m[1];else if(m=d.match(/\d分鐘?(\d{1,2})$/))k+=+m[1];if(m=d.match(/(\d+)(個)?小時/))k+=m[1]*3600;return Math.round(k)}
@@ -1046,7 +1052,7 @@ function more(raw,t,d){let m;const yes=(a,b)=>{talk(a,b);return true};
   if(/(還剩|剩下|還有)(多久|多少時間|幾分|幾秒)/.test(t)){const k=Math.ceil((end-Date.now())/1000);return yes(upAt?`過了 ${mmss(Math.floor((Date.now()-upAt)/1000))}。`:clock&&k>0?`還有${k>=60?` ${Math.floor(k/60)} 分`:''}${k%60?` ${k%60} 秒`:'鐘'}。`:'現在沒有倒數。')}
   if(clock&&/(再|多|加|延長)/.test(t)&&!/組/.test(t)&&(m=d.match(/(?:(\d+)分鐘?)?(?:(\d+)秒)?$/))&&(m[1]||m[2])){const n=(+m[1]||0)*60+(+m[2]||0);showClock(Math.min(end+n*1000,Date.now()+36e5));push();return yes('時間加長了。')}
   if(!clock&&/^(再|多|延長).*(分鐘|秒)/.test(t))return yes('現在沒有倒數。');
-  if(m=t.match(/(下|上)一?個?(活動|單元)/)){S.tab=(S.tab+(m[1]==='下'?1:names.length-1))%names.length;fresh();return yes(names[S.tab])}
+  if(m=t.match(/(下|上)一?個?(活動|單元)/)){S.tab=NAV[(NAV.indexOf(S.tab)+(m[1]==='下'?1:NAV.length-1))%NAV.length];fresh();return yes(names[S.tab])}
   if(/笑話|謎語|猜謎|腦筋急轉彎/.test(t)){tellJoke();return true}
   if(/(收到|交了|作答|回答).*(幾|多少)|(幾|多少).*(交|作答|回答)/.test(t))return yes(!L.on?'還沒開始學生作答。':!asks(S.tab)?'這個活動不用手機作答。':`收到 ${L.q===qid()?L.n:0} 份。`);
   if(/誰.*(沒|還沒).*(交|答)|沒交/.test(t))return yes('這裡是匿名的，請看老師那一頁。');
@@ -1153,8 +1159,8 @@ const kept=(k,v)=>{if(SHR)k='s'+SHK.slice(-10)+k;try{if(v===undefined)return JSO
 const L={on:false,c:1,s:'',key:'',n:0,v:[],q:'',show:false,hid:new Set(),bad:false};
 /* 題號一律用「6-活動.第幾題」，這樣後台不用改 */
 const qid=()=>'6-'+S.tab+'.'+(S.tab===7?S.on||0:S.tab===6?S.fn||0:S.i[S.tab]);
-const unq=q=>{const m=/^6-([0-7])\.(\d+)$/.exec(q||'');return m?[+m[1],+m[2]]:[-1,0]};
-const asks=t=>t>=0&&t<8;
+const unq=q=>{const m=/^6-([0-9])\.(\d+)$/.exec(q||'');return m?[+m[1],+m[2]]:[-1,0]};
+const asks=t=>t===AT||t>=0&&t<8;
 const want=()=>{const t=S.tab,q=now0();return t===5?(says[S.i[5]].ok?'同意':'不同意'):q?wantOf(q):''};
 const good1=v=>v===want();
 const canAsk=()=>asks(S.tab)&&(S.tab!==6||S.free)&&(S.tab!==7||S.own);
@@ -1162,7 +1168,7 @@ const pack=q=>'§'+JSON.stringify(q.k==='t'?{k:'t',t:q.t.slice(0,150)}:q);
 const sendText=()=>S.tab===6?S.free||'':S.tab===7&&canAsk()?pack(S.own):'';
 const readOwn=t=>{try{const q=JSON.parse(t.slice(1));if(!q||typeof q!=='object')return null;if(q.k==='t')return typeof q.t==='string'?{k:'t',t:q.t}:null;if(!/^[a-z0-9]{2}$/.test(q.k)||!Object.values(q).flat().every(v=>v===1||typeof v==='string'&&v.length<70&&/^[\dA-Za-z+\-*\/().=<>:²^|@□√,\u4e00-\u9fff]*$/.test(v)))return null;return mkIt(q)?q:null}catch{}return null};
 const lab=(t,v)=>v;
-const full=(q,text)=>{const[t,i]=unq(q);if(t<0)return'';if(t===6)return text||'';if(t===7){const o=/^§/.test(text||'')&&readOwn(text);return o?'老師出題：'+plain(ownAsk(o)):''}if(!(i<lens[t]))return'';return names[t]+' '+(i+1)+'：'+plain(askOf(t,i))};
+const full=(q,text)=>{const[t,i]=unq(q);if(t<0)return'';if(t===AT&&ADV[i])return names[t]+' '+(i+1)+'：'+ADT(i);if(t===6)return text||'';if(t===7){const o=/^§/.test(text||'')&&readOwn(text);return o?'老師出題：'+plain(ownAsk(o)):''}if(!(i<lens[t]))return'';return names[t]+' '+(i+1)+'：'+plain(askOf(t,i))};
 let sent='',busy=false;
 async function push(){if(!L.on||busy||PREV)return;const o={s:L.s,q:canAsk()?qid():S.tab+'-x',ans:want(),text:sendText(),rev:shown,title:canAsk()?full(qid(),sendText()):''},j=JSON.stringify([o,end]);o.left=end?Math.max(0,end-Date.now()):0;
   if(j===sent)return;busy=true;const r=await call({a:'set',key:L.key,...o},3);busy=false;L.bad=!!r.err;if(r.ok){sent=j;push()}live()}
@@ -1210,8 +1216,8 @@ async function submit(){const t=S.tab;if(shown)return;let v;
   else{leo('oops');$('say').textContent=r.err==='closed'?'這一題已經結束了。':'沒有送出，請再按一次。'}}
 async function follow(){if(!document.hidden||!cur){const r=await call({a:'state',c:ROOM});
   if(r.err)$('say').textContent='連線不穩，正在重試…';
-  else{if($('say').textContent.startsWith('連線不穩'))$('say').innerHTML=msg||(mine?`<b class="cx">已送出：${pretty(esc(mine))}</b>`:'');const id=r.q+'|'+r.s+'|'+r.text,own=/^§/.test(r.text)?readOwn(r.text):null,[t,i]=unq(r.q),ok=r.s&&asks(t)&&(t===7?!!own:t>5||i<lens[t]);
-    const newQ=cur!==r.q;if(cur!==r.q||L.s!==r.s||L.raw!==r.text){cur=r.q;L.raw=r.text;L.s=r.s;mine='';draft='';inp=['','','',''];ans=null;labV=null;shown=false;msg='';S.tab=ok?t:0;if(ok&&t<6)S.i[t]=i;S.free=r.text;S.own=own;S.on=i;L.wait=!ok;L.off=!r.s;panel();draw()}
+  else{if($('say').textContent.startsWith('連線不穩'))$('say').innerHTML=msg||(mine?`<b class="cx">已送出：${pretty(esc(mine))}</b>`:'');const id=r.q+'|'+r.s+'|'+r.text,own=/^§/.test(r.text)?readOwn(r.text):null,[t,i]=unq(r.q),ok=r.s&&asks(t)&&(t===7?!!own:t>5&&t!==AT||i<lens[t]);
+    const newQ=cur!==r.q;if(cur!==r.q||L.s!==r.s||L.raw!==r.text){cur=r.q;L.raw=r.text;L.s=r.s;mine='';draft='';inp=['','','',''];ans=null;labV=null;shown=false;msg='';S.tab=ok?t:0;if(ok&&(t<6||t===AT))S.i[t]=i;S.free=r.text;S.own=own;S.on=i;L.wait=!ok;L.off=!r.s;panel();draw()}
     if(r.left>0){const u=Date.now()+r.left;if(Math.abs(u-end)>1500)showClock(u)}else if(clock&&end-Date.now()>1500)stopClock();else if(!clock&&!$('clock').hidden&&newQ)stopClock();
     if(ok&&r.rev!==shown){shown=r.rev;if(shown){const w=want(),Q=now0(),good=mine&&mine===w;if(t===7&&!w)msg='聽老師說明。';else if(t!==6)msg=(mine?good?'<b class="cx">答對了，好棒！</b><br>':`<b class="cr">你的答案是 ${pretty(esc(mine))}，不對。</b><br>`:'')+`答案是 ${Q?mt(showA(Q)):esc(w)}。<br>`+(t===5?mt(says[i].w):say1());if(mine&&t!==6&&w)leo(good?'cheer':'oops')}else msg='';panel();draw()}}}
   setTimeout(follow,2600+Math.random()*900)}
@@ -1364,8 +1370,8 @@ const GG=(()=>{
 
 const start=d=>{let o=d&&d.S;try{o=o||JSON.parse(localStorage.getItem(U.key))}catch{}
   if(!o)try{const z=JSON.parse(localStorage.getItem('lianli1')||localStorage.getItem('zuobiao1'));if(z)for(const k of['vname','rate','vol','plan','mic'])if(z[k]!==undefined)S[k]=z[k]}catch{}
-  if(o&&o.i)S={...S,...o};for(const k of[0,1,2,3,4,5])S.i[k]=Math.max(0,Math.min(lens[k]-1,S.i[k]|0));while(S.i.length<8)S.i.push(0);S.cnt=Math.max(S.cnt||0,S.fn||0,S.on||0);const k=kept('leoLiveB32');if(S.sec){$('tmin').value=Math.floor(S.sec/60);$('tsec').value=S.sec%60}if(ready&&k&&k.key)Object.assign(L,{on:true,c:k.c||1,s:k.s,key:k.key});if(d&&d.max)$('max').value=d.max;teams();fresh()};
-if(STU)student();else if(TEA)teacher();else if(PLAY){window.PL={S,$,lens,names,fresh,leo,submit,full,plain:plain,base:'../../',v:null,get shown(){return shown}};for(const n of['leo','play']){const z=document.createElement('script');z.async=false;z.src='../../math/'+n+'.js?4';document.body.append(z)}}else{start({});sameVoice();best=S.plan||0;poll();if(S.mic&&SR)startMic();else mic();if(S.mic&&navigator.userActivation&&!navigator.userActivation.hasBeenActive){waiting='好，聲音開了。';badge()}}
+  if(o&&o.i)S={...S,...o};for(const k of[0,1,2,3,4,5])S.i[k]=Math.max(0,Math.min(lens[k]-1,S.i[k]|0));while(S.i.length<=AT)S.i.push(0);S.i[AT]=Math.max(0,Math.min(ADV.length-1,S.i[AT]|0));S.cnt=Math.max(S.cnt||0,S.fn||0,S.on||0);const k=kept('leoLiveB32');if(S.sec){$('tmin').value=Math.floor(S.sec/60);$('tsec').value=S.sec%60}if(ready&&k&&k.key)Object.assign(L,{on:true,c:k.c||1,s:k.s,key:k.key});if(d&&d.max)$('max').value=d.max;teams();fresh()};
+if(STU)student();else if(TEA)teacher();else if(PLAY){window.PL={adv:AT,S,$,lens,names,fresh,leo,submit,full,plain:plain,base:'../../',v:null,get shown(){return shown}};for(const n of['leo','play']){const z=document.createElement('script');z.async=false;z.src='../../math/'+n+'.js?5';document.body.append(z)}}else{start({});sameVoice();best=S.plan||0;poll();if(S.mic&&SR)startMic();else mic();if(S.mic&&navigator.userActivation&&!navigator.userActivation.hasBeenActive){waiting='好，聲音開了。';badge()}}
 }
 </script>
 <!--小黑板--><script>

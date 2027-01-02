@@ -24,6 +24,10 @@ input,select{min-height:44px;padding:4px 8px;border:2px solid var(--soft);border
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .ai{display:block;font-size:14px;opacity:.7;margin-top:4px}
 .art #openLive{display:none!important}
+/* 進階題 */
+#avb{height:calc(100vh - 250px);min-height:380px;overflow-y:auto;display:flex;flex-direction:column;gap:16px;font-size:clamp(20px,2.05vw,28px);line-height:1.5;padding:4px 6px}#avb[hidden]{display:none}.avp{background:#fbf8ea;color:#26313a;padding:14px 20px;box-shadow:2px 4px 8px #0b1f1766;line-height:1.7;font-size:1.15em}.avp .cx{color:#9a4f00}.avp .cy{color:#0b6390}.avg{font-size:1.5em;line-height:1.7}.avx{display:inline-block;border:2px solid var(--x);border-radius:4px;padding:0 10px;color:var(--x)}.avl{padding:3px 0}.avl em{font-style:normal;color:var(--soft);font-size:.85em;margin-left:10px}
+.avc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}.avc button{font-size:22px;padding:10px 8px;min-height:60px}.avc button .cx,.avc button .cy{color:inherit}.avc b{opacity:.65;margin-right:6px}.avi{display:inline-flex;align-items:center;gap:4px;font-size:25px}.avi input{width:110px}
+@media(max-width:700px){#avb{height:auto;min-height:0;overflow:visible}.avc{grid-template-columns:minmax(0,1fr)}}body.stu .avc,body.play .avc{grid-template-columns:minmax(0,1fr)}body.bbon #avb{height:calc(100vh - 250px - var(--bd));min-height:220px}body.bbn #avb{height:auto;max-height:none;min-height:0;overflow:visible}body.play #avb{height:auto;min-height:0}body.talk #avb{display:none}
 </style>
 </head>
 <body>
@@ -349,9 +353,49 @@ const says=[{t:'設『飯糰 x、豆漿 y』就可以了，別人看得懂。',d
  {t:'解出來人數是負的，一定是我算錯了。',d:['x＝−2'],ok:0,w:'先檢查列式和計算。如果都沒有錯，就是這一題的條件不合情境，此題無解。'}];
 const FITS=['合理，可以當答案','不合理，此題無解'],LET='ABCD';
 
-const names=['句子變式子','選方程式','四步驟解題','合不合理','猜購物籃','判斷說法','問問大家','老師出題'];
-const lens=[trans.length,cards.length,probs.length,fits.length,0,says.length,0,0];
-let S={tab:0,i:[0,0,0,0,0,0,0,0],free:'',fn:0,own:null,on:0,cnt:0,score:[0,0,0,0],votes:says.map(()=>[0,0]),lock:null};
+/* ===== 進階題 ===== */
+const AT=8,ADV=[{"p":"大船坐 6 人，小船坐 4 人。54 人坐 11 艘船，每一艘都坐滿。","q":"大船、小船各幾艘？","kind":"n","in":["大船＝","小船＝"],"a":["5","6"],"st":["x＋y＝11，6x＋4y＝54","全部當小船：44 人，還差 10 人","10÷2＝5 艘大船","答案：[[大船＝5，小船＝6]]"],"hint":"一個式子寫船數，一個式子寫人數。"},{"p":"5 年前，媽媽的年齡是小華的 4 倍。11 年後，媽媽的年齡是小華的 2 倍。","q":"今年媽媽、小華各幾歲？","kind":"n","in":["媽媽＝","小華＝"],"a":["37","13"],"st":["x−5＝4(y−5)，x＋11＝2(y＋11)","x＝4y−15，x＝2y＋11","2y＝26，y＝13，x＝37","答案：[[媽媽＝37，小華＝13]]"],"hint":"設今年媽媽 x 歲、小華 y 歲。"},{"p":"一個二位數，兩個數字的和是 12。對調後的數比原數小 36。","q":"原數是多少？","kind":"n","a":["84"],"st":["x＋y＝12","(10x＋y)−(10y＋x)＝36，9x−9y＝36，x−y＝4","x＝8，y＝4","答案：[[84]]"],"hint":"設十位數字 x、個位數字 y。"},{"p":"用 5% 和 20% 的食鹽水，混成 300 公克的 10% 食鹽水。","q":"兩種各要幾公克？","kind":"n","in":["5% 的＝","20% 的＝"],"a":["200","100"],"st":["x＋y＝300","鹽的重量：0.05x＋0.2y＝30","x＋4y＝600，所以 3y＝300，y＝100","答案：[[5% 的＝200，20% 的＝100]]"],"hint":"一個式子寫食鹽水，一個式子寫鹽。"},{"p":"船順流走 60 公里要 3 小時，逆流走 60 公里要 5 小時。","q":"船在靜水中的時速、水流的時速各是多少？","kind":"n","in":["船＝","水流＝"],"a":["16","4"],"st":["x＋y＝60÷3＝20","x−y＝60÷5＝12","x＝16，y＝4","答案：[[船＝16，水流＝4]]"],"hint":"順流是船速加水速，逆流是船速減水速。"},{"p":"3 個漢堡和 2 杯紅茶 290 元，2 個漢堡和 5 杯紅茶 340 元。","q":"漢堡、紅茶一份各幾元？","kind":"n","in":["漢堡＝","紅茶＝"],"a":["70","40"],"st":["3x＋2y＝290，2x＋5y＝340","上式乘 2，下式乘 3：6x＋4y＝580，6x＋15y＝1020","11y＝440，y＝40，x＝70","答案：[[漢堡＝70，紅茶＝40]]"],"hint":"設漢堡 x 元、紅茶 y 元。"},{"p":"環形跑道一圈 400 公尺，兩人同時同地出發。反方向跑，40 秒第一次相遇。同方向跑，200 秒後快的人第一次追上慢的人。","q":"兩人每秒各跑幾公尺？","kind":"n","in":["快的＝","慢的＝"],"a":["6","4"],"st":["反方向：40(x＋y)＝400，x＋y＝10","同方向：200(x−y)＝400，x−y＝2","x＝6，y＝4","答案：[[快的＝6，慢的＝4]]"],"hint":"同方向追上時，快的人多跑一圈。"},{"p":"去年全校 500 人。今年男生增加 10%，女生減少 5%，變成 520 人。","q":"去年男生、女生各幾人？","kind":"n","in":["男生＝","女生＝"],"a":["300","200"],"st":["x＋y＝500","增加的人數：0.1x−0.05y＝20","2x−y＝400，3x＝900，x＝300","答案：[[男生＝300，女生＝200]]"],"hint":"設去年男生 x 人、女生 y 人，第二個式子寫「增加了幾人」。"},{"p":"一張鐵皮可以做 10 個盒身，或是 30 個盒底。1 個盒身要配 2 個盒底。一共有 25 張鐵皮。","q":"做盒身、盒底各用幾張，才會剛好配完？","kind":"n","in":["盒身＝","盒底＝"],"a":["15","10"],"st":["x＋y＝25","盒底是盒身的 2 倍：30y＝2×10x","3y＝2x，x＝15，y＝10","答案：[[盒身＝15，盒底＝10]]"],"hint":"盒底的數量，是盒身數量的 2 倍。"},{"p":"甲給乙 10 顆糖，兩人一樣多。如果改成乙給甲 10 顆，甲就是乙的 3 倍。","q":"甲、乙原本各有幾顆？","kind":"n","in":["甲＝","乙＝"],"a":["50","30"],"st":["x−10＝y＋10，x＝y＋20","x＋10＝3(y−10)","y＋30＝3y−30，y＝30，x＝50","答案：[[甲＝50，乙＝30]]"],"hint":"給的人變少，拿的人變多，兩邊都要改。"},{"p":"從甲地到乙地有上坡和下坡。上坡時速 3 公里，下坡時速 6 公里。去的時候走 4 小時，回來走同一條路要 5 小時。","q":"去的時候，上坡、下坡各幾公里？","kind":"n","in":["上坡＝","下坡＝"],"a":["6","12"],"st":["去：{x|3}＋{y|6}＝4","回來上下坡對調：{x|6}＋{y|3}＝5","2x＋y＝24，x＋2y＝30，所以 x＝6，y＝12","答案：[[上坡＝6，下坡＝12]]"],"hint":"回來的時候，上坡變下坡，下坡變上坡。"},{"p":"買 12 元的鉛筆和 20 元的原子筆，兩種都要買，剛好用完 200 元。","q":"最多可以買幾枝？","kind":"n","a":["16"],"st":["12x＋20y＝200，3x＋5y＝50","(5, 7)、(10, 4)、(15, 1)","枝數是 12、14、16","答案：[[16 枝]]"],"hint":"x 要是 5 的倍數，一組一組列出來。","u":"枝"}];
+const NAV=[0,1,2,3,4,8,5,6,7];
+/* 紀錄裡用的純文字題目 */
+const ADT=i=>{const q=ADV[i],w=s=>/^[\dxyab.]+$/.test(s)?s:'('+s+')';return[q.p||q.big,q.q].filter(Boolean).join(' ').replace(/\n/g,'，').replace(/\{([^{}|]+)\|([^{}|]+)\}/g,(m,a,b)=>w(a)+'/'+w(b)).replace(/\^\(([^()]+)\)/g,(m,a)=>a.length>2?m:'^'+a)};
+/* ===== 進階題（舊版單元用）：自己的題目、自己的畫面 ===== */
+const AV=(()=>{const LT='ABCDEF',fr=(a,b)=>`<span class="fr"><i>${a}</i><i>${b}</i></span>`,g=(a,b)=>b?g(b,a%b):Math.abs(a)||1;
+const pt=s=>s.replace(/-/g,'−').replace(/\+/g,'＋').replace(/=/g,'＝').replace(/\*/g,'×').replace(/(\d+)\/(\d+)|(\d+(?:\.\d+)?)?([xy])/g,(m,a,b,k,v)=>v?`<span class="${v==='x'?'cx':'cy'}">${(k||'')+v}</span>`:fr(a,b));
+const mt=s=>{const H=[],put=h=>{H.push(h);return'\u0001'+String.fromCharCode(0xE000+H.length-1)},un=t=>t.replace(/\u0001(.)/g,(m,c)=>H[c.charCodeAt(0)-0xE000]);s=String(s).replace(/\^(?:\(([^()]+)\)|([−-]?\d+))/g,(m,z,y)=>put(`<sup>${z||y}</sup>`)).replace(/\{([^{}|]+)\|([^{}|]+)\}/g,(m,a,b)=>put(fr(pt(esc(a)),pt(esc(b)))));return un(un(pt(esc(s)))).replace(/\n/g,'<br>').replace(/\[\[/g,'<b class="avx">').replace(/\]\]/g,'</b>')};
+/* 分數：[分子, 分母] */
+const rd=s=>{s=String(s).trim().replace(/^[a-zＸＹ]\s*[=＝]/i,'').replace(/[−－–負]/g,'-').replace(/[０-９．／]/g,c=>c==='．'?'.':c==='／'?'/':String.fromCharCode(c.charCodeAt(0)-65248)).replace(/(\d)\s+(\d+\/)/,'$1又$2').replace(/\s|[%％°度元個人天分公尺里歲條]+$/g,'');const m=/^(-?)(?:(\d+)又)?(\d+)(?:\.(\d+))?(?:\/(\d+))?$/.exec(s);if(!m||m[5]&&!+m[5])return null;let d=10**(m[4]||'').length*(+m[5]||1),n=+(m[3]+(m[4]||''))+(+m[2]||0)*d;if(!Number.isSafeInteger(n)||!Number.isSafeInteger(d))return null;const k=g(n,d);return[(m[1]?-n:n)/k||0,d/k]};
+const fv=(v,q)=>{const[n,d]=v,t=n/d;return(d===1?String(n):q.dec?String(+t.toFixed(6)):n+'/'+d).replace('-','−')};
+const join=(q,V)=>V.map((v,j)=>(q.in&&q.in[j]!=='＝'?q.in[j]:'')+fv(v,q)).join('，');
+let inp=['','',''],bd=null;const q0=()=>ADV[S.i[AT]];
+const A={reset(){inp=['','','']},
+ read(){const q=q0();if(q.kind==='c')return ans==null?'':LT[ans];const V=q.a.map((_,j)=>rd(inp[j]));return V.includes(null)?'':join(q,V)},
+ want(){const q=q0();return q.kind==='c'?LT[q.a]:join(q,q.a.map(rd))},
+ show(){const q=q0();return q.kind==='c'?LT[q.a]+'. '+q.o[q.a]:A.want()+(q.u?' '+q.u:'')},
+ steps(){return q0().st},
+ ask(i){const q=ADV[i];return[q.p,q.q].filter(Boolean).map(mt).join('<br>')},
+ short(i){return mt(ADV[i].q)},
+ why(){return q0().st.map(s=>mt(s.replace(/#.*/,''))).join('<br>')},
+ tell(){return q0().st.map(s=>s.replace(/#.*|\[\[|\]\]/g,'')).join('。')+'。'},
+ need(){return q0().kind==='c'?'先選一個答案。':'請填數字，例如 3、-2、1.5 或 1/2。'},
+ off(){if(bd){bd.hidden=true;B.style.display=''}},
+ draw(){const q=q0(),n=shown?q.st.length:(typeof step==='number'?step:0);if(!bd){bd=document.createElement('div');bd.id='avb';B.after(bd)}B.style.display='none';bd.hidden=STU;if(STU)return;
+  bd.innerHTML=(q.p?`<div class="${/[\u4e00-\u9fff]/.test(q.p)?'avp':'avg'}">${mt(q.p)}</div>`:'')+(q.svg||'')+(n?'<div>'+q.st.slice(0,n).map(s=>{const[a,b]=s.split('#');return`<div class="avl"><span>${mt(a)}</span>${b?`<em>……${mt(b)}</em>`:''}</div>`}).join('')+'</div>':'')},
+ panel(){const i=S.i[AT],q=ADV[i],c=document.body.classList;$('title').textContent=names[AT];$('ask').innerHTML=(STU&&q.svg||'')+(STU?A.ask(i):A.short(i));
+  $('extra').innerHTML=q.kind==='c'?'<div class="avc">'+q.o.map((o,z)=>`<button data-z="${z}" class="${ans===z?'on':''}" aria-pressed="${ans===z}"><b>${LT[z]}</b> ${mt(o)}</button>`).join('')+'</div>':shown&&!STU?'':q.a.map((_,j)=>`<label class="xy avi">${mt(q.in?q.in[j]:'答案＝')}<input data-j="${j}" autocomplete="off" value="${esc(inp[j])}" aria-label="${esc(q.in?q.in[j]:'答案')}"${shown?' disabled':''}>${j===q.a.length-1&&q.u?`<span>${mt(q.u)}</span>`:''}</label>`).join('');
+  $('say').innerHTML=msg;const b=$('stepBtn');if(b){b.hidden=STU||shown;b.textContent=step?'下一步':'一步一步看'}
+  $('check').hidden=shown;$('prev').hidden=$('next').hidden=false;$('reveal').hidden=shown;$('reveal').textContent='看答案';$('prev').disabled=!i;$('next').disabled=i>=ADV.length-1;$('count').textContent=`第 ${i+1} 題，共 ${ADV.length} 題`;
+  $('nav').innerHTML=NAV.map(k=>`<button data-t="${k}" aria-current="${k===AT}">${names[k]}</button>`).join('');
+  for(const k of['talk','own','calc','wide'])c.remove(k);if(STU)c.add('noboard');live()},
+ reveal(){shown=true;leo('point');msg=`<b class="cx">${mt(A.show())}。</b><br>`+(STU?A.why():'看黑板上的步驟。');go()},
+ check(){const v=A.read();if(!v){$('say').textContent=A.need();return}if(v===A.want()){A.reveal();msg='<b class="cx">答對了，好棒！</b><br>'+mt(A.show());panel();talk(praise());leo('cheer')}else{msg='<b class="cr">還不對。</b>'+mt(q0().hint);panel();talk(again1());leo('oops')}},
+ wire(){const on=(el,k,f)=>{const o=el[k];el[k]=e=>S.tab===AT?f(e):o?.call(el,e)};
+  on($('check'),'onclick',()=>STU?submit():A.check());on($('reveal'),'onclick',()=>A.reveal());
+  on($('extra'),'onclick',e=>{const b=e.target.closest('[data-z]');if(b&&!shown){ans=+b.dataset.z;msg='';go();$('extra').querySelector(`[data-z="${ans}"]`)?.focus()}});
+  on($('extra'),'oninput',e=>{if(e.target.dataset.j)inp[+e.target.dataset.j]=e.target.value});
+  on($('extra'),'onkeydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.target.tagName==='INPUT'){e.preventDefault();$('check').click()}})}};return A})();
+const names=['句子變式子','選方程式','四步驟解題','合不合理','猜購物籃','判斷說法','問問大家','老師出題','進階題'];
+const lens=[trans.length,cards.length,probs.length,fits.length,0,says.length,0,0,ADV.length];
+let S={tab:0,i:[0,0,0,0,0,0,0,0,0],free:'',fn:0,own:null,on:0,cnt:0,score:[0,0,0,0],votes:says.map(()=>[0,0]),lock:null};
 let ans=null,shown=false,msg='',step=0,inp=['',''],mix=null,look=false;
 const save=()=>{if(!STU&&!TEA&&!PLAY)try{localStorage.setItem('yingyong1',JSON.stringify(S))}catch{}};
 const rnd=n=>Math.floor(Math.random()*n),nz=(a,b)=>{let v=0;while(!v)v=a+rnd(b-a+1);return v};
@@ -376,7 +420,7 @@ const tbl=tb=>`<table class="tb">${tb.map((r,k)=>`<tr>${r.map((c,j)=>k&&j?`<td>$
 function wSteps(q){const s=solved(q.e),o=[chip(1,setTxt(q.w)+'。')];if(q.tb)o.push(`<div class="ln"><div>${tbl(q.tb)}${q.tip?`<small>${q.tip}</small>`:''}</div></div>`);o.push(chip(2,'')+sysHTML(q.e));const cut=o.length,a=steps(q.e,q.how);if(s.x)a.pop();a[0]=chip(3,'')+a[0];o.push(...a);
   const b=s.x&&badWhy(q.w,s);o.push(chip(4,s.x?b?`x＝${pretty(f(s.x))}，y＝${pretty(f(s.y))}。<br>${pretty(b)}，不合情境。<b class="box no">此題無解</b>`:`<b class="box">${pretty(valTxt(q.w,s.x,s.y))}</b>`:`<b class="box">${wAns(q)}</b>`));o.cut=cut;
   o.say=(s.x?a.say:a.say||'')+(b?`可是${b}，不合情境，所以此題無解。`:s.x?`所以${valTxt(q.w,s.x,s.y)}。`:'');return o}
-const allSteps=()=>{const t=S.tab;if(t===2)return wSteps(probs[S.i[2]]);if(t===7&&S.own?.k==='w')return wSteps(S.own);if(t===7&&S.own?.k==='s')return steps(S.own.e,S.own.how);return[]};
+const allSteps=()=>{if(S.tab===AT)return AV.steps();const t=S.tab;if(t===2)return wSteps(probs[S.i[2]]);if(t===7&&S.own?.k==='w')return wSteps(S.own);if(t===7&&S.own?.k==='s')return steps(S.own.e,S.own.how);return[]};
 
 /* ===== 黑板 ===== */
 const ICON={rice:'<path d="M20 4Q26 4 36 27Q38 35 30 36H10Q2 35 4 27Q14 4 20 4Z" fill="#fff"/><path d="M13 24H27V36H13Z" fill="#26443a" stroke="none"/>',milk:'<path d="M9 12H31L28 37H12Z" fill="#f4e3bd"/><path d="M7 8H33V13H7ZM22 8L25 1" fill="#fff"/><path d="M12 22H29" />',pen:'<path d="M5 35L8 25L28 5L35 12L15 32Z" fill="#f2b632"/><path d="M5 35L8 25L15 32Z" fill="#f3dcb5"/><path d="M24 9L31 16"/>',rub:'<path d="M4 24L20 8H36V18L20 34H4Z" fill="#fff"/><path d="M14 14L20 8H36V18L30 24Z" fill="#5a8fc4"/>',apple:'<path d="M20 12Q9 6 5 17Q3 29 13 36Q17 37 20 35Q23 37 27 36Q37 29 35 17Q31 6 20 12Z" fill="#d8483c"/><path d="M20 12Q20 6 24 3" fill="none"/>',pud:'<path d="M10 12H30L35 34H5Z" fill="#f4cf62"/><path d="M10 12H30L31.500 19Q26 23 20 19Q14 23 8.500 19Z" fill="#8a4b20"/>'};
@@ -384,7 +428,7 @@ const icon=(k,off)=>`<svg class="ic${off?' off':''}" viewBox="0 0 40 40" aria-hi
 const paper=(h,c='')=>`<div class="paper ${c}">${h}</div>`;
 const mapRow=(a,b)=>`<div class="ln map"><span>${pretty(esc(a))}</span><span>→</span><b>${paint(b)}</b></div>`;
 const workHTML=a=>{const n=shown?a.length:step;if(!n)return'';const k=a.cut||0;return k?`<div id="work" class="two"><div>${a.slice(0,Math.min(n,k)).join('')}</div><div>${a.slice(k,n).join('')}</div></div>`:`<div id="work">${a.slice(0,n).join('')}</div>`};
-function draw(){const t=S.tab,i=S.i[t];let h='';
+function draw(){if(S.tab===AT){AV.draw();return}AV.off();const t=S.tab,i=S.i[t];let h='';
   if(STU){B.innerHTML='';return}
   if(t===0){const q=trans[i];h=paper(esc(q.t))+(shown?q.m.map(m=>mapRow(...m)).join(''):'')}
   else if(t===1){const q=cards[i];h=paper(esc(q.t))+`<div class="tip">${setTxt(q.w)}</div>`+(shown?q.m.map(m=>mapRow(m[0],q.o[m[1]])).join(''):'')}
@@ -406,7 +450,7 @@ function draw(){const t=S.tab,i=S.i[t];let h='';
 /* ===== 右邊的題目 ===== */
 const opts=q=>q.o.map((o,k)=>`${LET[k]}. ${paint(o)}`).join('　');
 /* 完整的題目：手機、老師那一頁、唸題目都用這個 */
-function askOf(t,i){
+function askOf(t,i){if(t===AT)return AV.ask(i);
   if(t===0)return`${esc(trans[i].t)}哪一個式子對？`;
   if(t===1)return`${esc(cards[i].t)}${setTxt(cards[i].w)}，要用哪兩個方程式？`;
   if(t===2)return esc(probs[i].t);
@@ -416,7 +460,7 @@ function askOf(t,i){
   if(t===6)return S.free?esc(S.free):'想問大家什麼？打在下面，或叫利歐「發問」。';
   if(t===7)return S.own?ownAsk(S.own):'說一題給利歐，或打在下面。';
   return''}
-function askShort(t,i){
+function askShort(t,i){if(t===AT)return AV.short(i);
   if(t===0)return'把這句話寫成方程式。<br>哪一個對？';if(t===1)return'哪兩張卡片合起來，才是這一題的方程式？';
   if(t===2)return shown||step?`<span class="long">${esc(probs[i].t)}</span>`:'先想：要求什麼？有哪兩個條件？';
   if(t===3)return'把 x、y 放回題目看看。<br>這個答案合理嗎？';if(t===5)return`「${pretty(esc(says[i].t))}」<br>你同意嗎？`;
@@ -425,7 +469,7 @@ function askShort(t,i){
   return askOf(t,i)}
 const box=(id,k)=>`<input id="${id}" autocomplete="off" value="${esc(inp[k])}" aria-label="${k?'y':'x'} 的值">`;
 const xy=w=>w?`<label class="xy wd"><span class="cx">${w[0]}</span>${box('ax',0)}${w[1]}</label><label class="xy wd"><span class="cy">${w[2]}</span>${box('ay',1)}${w[3]}</label>`:`<label class="xy"><span class="cx">x</span>＝${box('ax',0)}</label><label class="xy"><span class="cy">y</span>＝${box('ay',1)}</label>`;
-function panel(){
+function panel(){if(S.tab===AT){AV.panel();return}
   const t=S.tab,i=S.i[t],has=z=>Array.isArray(ans)?ans.includes(z):ans===z,pick=(z,n)=>`<button data-z="${z}" class="${has(z)?'on':''}" aria-pressed="${has(z)}">${n}</button>`;let ask=STU?askOf(t,i):askShort(t,i),ex='';
   if(t===0)ex='<div class="cards">'+trans[i].o.map((o,z)=>pick(z,`<b>${LET[z]}</b> ${paint(o)}`)).join('')+'</div>';
   if(t===1)ex='<div class="cards">'+cards[i].o.map((o,z)=>pick(z,`<b>${LET[z]}</b> ${paint(o)}`)).join('')+'</div>';
@@ -441,22 +485,22 @@ function panel(){
   const n=allSteps().length,sb=$('stepBtn');sb.hidden=STU||shown||!n;sb.textContent=step?'下一步':'一步一步看';
   $('check').hidden=STU?L.wait||shown:t>3||shown;$('prev').hidden=$('next').hidden=t===4||t>5;$('reveal').hidden=t===6||t===7&&(!S.own||shown||S.own.k==='e')||shown&&t!==4;$('reveal').textContent=t===4?(S.lock?.open?'換一個籃子':'公布答案'):t===5?'揭曉':'看答案';
   $('prev').disabled=!i;$('next').disabled=i>=lens[t]-1;$('count').textContent=t===4||t>5?'':`第 ${i+1} 題，共 ${lens[t]} 題`;
-  $('nav').innerHTML=names.map((n,k)=>`<button data-t="${k}" aria-current="${k===t}">${n}</button>`).join('');
+  $('nav').innerHTML=NAV.map(k=>`<button data-t="${k}" aria-current="${k===t}">${names[k]}</button>`).join('');
   if(STU){document.body.classList.add('noboard');if($('idea')){$('idea').value=draft;$('idea').disabled=shown}for(const d of['ax','ay'])if($(d))$(d).disabled=shown}else{document.body.classList.toggle('talk',t===6);document.body.classList.toggle('own',t===7);document.body.classList.toggle('calc',t===2);document.body.classList.toggle('wide',!!allSteps().cut&&(shown||step>0))}
   live()}
 const typed=()=>{const p=[num(inp[0]),num(inp[1])];return p.includes(null)?null:p};
 const whichOK=p=>{const[A,C]=sysOf(curE()),a=holds(A,...p),b=holds(C,...p);return S.own?.k==='s'&&S.tab===7?(a&&b?'兩式都成立':a?'①成立，②不成立':b?'②成立，①不成立':'①和②都不成立'):a&&b?'兩個條件都符合':a?'第一個條件符合，第二個不符合':b?'第二個條件符合，第一個不符合':'兩個條件都不符合'};
-function explain(){const t=S.tab,i=S.i[t];
+function explain(){if(S.tab===AT)return AV.tell();const t=S.tab,i=S.i[t];
   if(t===0)return trans[i].m.map(m=>m[0]+'：'+m[1].replace(/-/g,'−').replace(/\+/g,'＋').replace(/=/g,'＝')).join('。')+'。';
   if(t===1){const q=cards[i];return q.m.map(m=>`${m[0]}，選 ${LET[m[1]]}`).join('。')+'。'}
   if(t===3){const q=fits[i],s=solved(q.e);return fitOf(q)?badWhy(q.w,s)+'。方程式沒有解錯，是不合情境。':`${valTxt(q.w,s.x,s.y)}，放回題目說得通。`}
   return allSteps().say||''}
-const say1=()=>S.tab===0&&!STU?'看黑板上，一段一段翻譯。':S.tab===0?trans[S.i[0]].m.map(m=>esc(m[0])+'：'+paint(m[1])).join('<br>'):pretty(esc(explain()));
-const right=()=>{const t=S.tab,i=S.i[t];return t===0?LET[trans[i].a]:t===1?[...cards[i].a].sort().map(z=>LET[z]).join('、'):t===3?FITS[fitOf(fits[i])]:t===2?wAns({w:probs[i].w,e:probs[i].e}):''};
+const say1=()=>S.tab===AT?AV.why():S.tab===0&&!STU?'看黑板上，一段一段翻譯。':S.tab===0?trans[S.i[0]].m.map(m=>esc(m[0])+'：'+paint(m[1])).join('<br>'):pretty(esc(explain()));
+const right=()=>{if(S.tab===AT)return AV.want();const t=S.tab,i=S.i[t];return t===0?LET[trans[i].a]:t===1?[...cards[i].a].sort().map(z=>LET[z]).join('、'):t===3?FITS[fitOf(fits[i])]:t===2?wAns({w:probs[i].w,e:probs[i].e}):''};
 
 const go=()=>{save();panel();draw();if(!STU&&L.on){push();crowd()}};
-const fresh=()=>{if(typeof OV==='object'&&OV.mode)GG.hide();if(!clock)$('clock').hidden=true;L.show=false;L.hid.clear();ans=null;shown=false;msg='';step=0;inp=['',''];look=false;if(S.tab===4&&!S.lock)S.lock=newLock();go()};
-const reveal1=()=>{shown=true;leo('point');const t=S.tab,i=S.i[t];msg=`<b class="cx">${t===0?LET[trans[i].a]+'. '+paint(trans[i].o[trans[i].a]):pretty(right())}。</b><br>`+say1();go()};
+const fresh=()=>{AV.reset();if(typeof OV==='object'&&OV.mode)GG.hide();if(!clock)$('clock').hidden=true;L.show=false;L.hid.clear();ans=null;shown=false;msg='';step=0;inp=['',''];look=false;if(S.tab===4&&!S.lock)S.lock=newLock();go()};
+const reveal1=()=>{if(S.tab===AT)return AV.reveal();shown=true;leo('point');const t=S.tab,i=S.i[t];msg=`<b class="cx">${t===0?LET[trans[i].a]+'. '+paint(trans[i].o[trans[i].a]):pretty(right())}。</b><br>`+say1();go()};
 function nextStep(){const n=allSteps().length;if(!n||shown)return false;step++;if(step>=n){if(S.tab===7)$('reveal').click();else reveal1()}else{panel();draw()}return true}
 
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b){S.tab=+b.dataset.t;fresh()}};
@@ -490,6 +534,7 @@ function dig(){const k=S.lock,p=typed();if(!k||k.open)return;if(!p||p.some(v=>v.
   k.turn^=1;msg=`${team}猜 ${valTxt(k.w,...p)}：${s}。`;go();talk(s+'。');$('ax')?.focus()}
 
 /* ===== 利歐 ===== */
+AV.wire();
 let mood=0,quiet=0;const leo=s=>{$('leo').dataset.s=s;clearTimeout(mood);if(s!=='idle'&&s!=='listen')mood=setTimeout(()=>leo(ear?'listen':'idle'),2600)};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const spoken=s=>s.replace(/(\d+)\/(\d+)/g,'$2分之$1').replace(/①/g,'第一式').replace(/②/g,'第二式').replace(/③/g,'第三式').replace(/④/g,'第四式').replace(/×/g,'乘以').replace(/(\d|\)|[xy])\s*−/g,'$1 減 ').replace(/−/g,'負').replace(/＋/g,'加').replace(/＝/g,'等於').replace(/\(\s*([^(),]+),\s*([^(),]+)\)/g,'$1，$2').replace(/「|」/g,'').replace(/\s+/g,' ');
@@ -772,7 +817,7 @@ function countdown(n,wait){if(wait){n=Math.max(1,Math.min(3600,Math.round(n)));t
 $('tgo').onclick=()=>{if(clock){stopClock();push();return}const n=(+$('tmin').value||0)*60+(+$('tsec').value||0);if(n>0)countdown(n);else talk('先填要倒數幾分幾秒。')};
 $('timer').onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&!clock)$('tgo').click()};
 const press=(id,no)=>{const b=$(id);if(b.hidden||b.disabled){talk(no);return false}b.click();return true};
-const tabs=[/變式子|翻譯/,/選方程式|卡片/,/四步驟解題|步驟解題|^四步驟$|解題/,/合不合理/,/購物籃|籃子/,/判斷說法|判斷/,/問問大家|自由/,/老師出題/];
+const tabs=[/變式子|翻譯/,/選方程式|卡片/,/四步驟解題|步驟解題|^四步驟$|解題/,/合不合理/,/購物籃|籃子/,/判斷說法|判斷/,/問問大家|自由/,/老師出題/,/進階/];
 /* 從一句話找出時間長度（秒）；沒有就回 0 */
 function secondsIn(raw){const d=digits(raw.replace(/([一二兩三四五六七八九十\d]+)個半/g,'$1點五').replace(/\s/g,'').replace(/半分鐘?/g,'三十秒').replace(/一刻鐘/g,'十五分鐘').replace(/半(個)?小時/g,'三十分鐘'));let k=0,m;
   if(m=d.match(/(\d+(?:\.\d+)?)(?:分半|分鐘半)/))k+=+m[1]*60+30;else if(m=d.match(/(\d+(?:\.\d+)?)分/))k+=m[1]*60;if(m=d.match(/(\d+)秒/))k+=+m[1];else if(m=d.match(/\d分鐘?(\d{1,2})$/))k+=+m[1];if(m=d.match(/(\d+)(個)?小時/))k+=m[1]*3600;return Math.round(k)}
@@ -1045,7 +1090,7 @@ function more(raw,t,d){let m;const yes=(a,b)=>{talk(a,b);return true};
   if(/(還剩|剩下|還有)(多久|多少時間|幾分|幾秒)/.test(t)){const k=Math.ceil((end-Date.now())/1000);return yes(upAt?`過了 ${mmss(Math.floor((Date.now()-upAt)/1000))}。`:clock&&k>0?`還有${k>=60?` ${Math.floor(k/60)} 分`:''}${k%60?` ${k%60} 秒`:'鐘'}。`:'現在沒有倒數。')}
   if(clock&&/(再|多|加|延長)/.test(t)&&!/組/.test(t)&&(m=d.match(/(?:(\d+)分鐘?)?(?:(\d+)秒)?$/))&&(m[1]||m[2])){const n=(+m[1]||0)*60+(+m[2]||0);showClock(Math.min(end+n*1000,Date.now()+36e5));push();return yes('時間加長了。')}
   if(!clock&&/^(再|多|延長).*(分鐘|秒)/.test(t))return yes('現在沒有倒數。');
-  if(m=t.match(/(下|上)一?個?(活動|單元)/)){S.tab=(S.tab+(m[1]==='下'?1:names.length-1))%names.length;fresh();return yes(names[S.tab])}
+  if(m=t.match(/(下|上)一?個?(活動|單元)/)){S.tab=NAV[(NAV.indexOf(S.tab)+(m[1]==='下'?1:NAV.length-1))%NAV.length];fresh();return yes(names[S.tab])}
   if(/笑話|謎語|猜謎|腦筋急轉彎/.test(t)){tellJoke();return true}
   if(/(收到|交了|作答|回答).*(幾|多少)|(幾|多少).*(交|作答|回答)/.test(t))return yes(!L.on?'還沒開始學生作答。':!asks(S.tab)?'這個活動不用手機作答。':`收到 ${L.q===qid()?L.n:0} 份。`);
   if(/誰.*(沒|還沒).*(交|答)|沒交/.test(t))return yes('這裡是匿名的，請看老師那一頁。');
@@ -1095,6 +1140,7 @@ function command(raw){if(expect==='y')expect='';{const g=!fromAI&&GG.want(raw.re
   if(/蓋起來|收起來|藏起來|不要顯示/.test(t)){L.show=false;crowd();say2('蓋起來了');return}
   if(/(大家|全班|同學|學生).*(答案|想法|回答)/.test(t)){if(!L.on)talk('還沒開始學生作答。');else{L.show=true;crowd();say2('這是大家的答案')}return}
   if(/對答案|檢查/.test(t)){if(press('check','這裡不用對答案。')&&!shown&&ans==null)talk($('say').textContent);return}
+  if(S.tab===AT&&/答案|公布|揭曉/.test(t)&&!/驗算/.test(t)){if(!shown)AV.reveal();talk('答案是 '+AV.show()+'。');return}
   if(/答案|公布|揭曉/.test(t)&&!/驗算/.test(t)){const T=S.tab,was=S.lock?.open,one=()=>T===4?valTxt(S.lock.w,goal().x,goal().y):T===5?'這句話'+(says[S.i[5]].ok?'正確':'不正確'):T===7?'答案是 '+ownAns(S.own):T===3?right():'答案是 '+right();if(shown&&T!==4){talk(one()+'。');return}if(press('reveal','這裡沒有答案。')&&T!==7)talk(T===4&&was?'換一個新的籃子。':one()+'。');return}
   if(/為什麼|解釋/.test(t)){const s=plain(msg);talk(s?'好，我說給你聽。':'先看答案，我再說明。',s?'好，我說給你聽。'+s:undefined);return}
   if(/[唸念讀]|題目/.test(t)){talk('聽好囉。','聽好囉。'+plain(askOf(S.tab,S.i[S.tab])));return}
@@ -1151,15 +1197,15 @@ const kept=(k,v)=>{if(SHR)k='s'+SHK.slice(-10)+k;try{if(v===undefined)return JSO
 const L={on:false,c:1,s:'',key:'',n:0,v:[],q:'',show:false,hid:new Set(),bad:false};
 /* 題號一律用「6-活動.第幾題」，這樣後台不用改 */
 const qid=()=>'6-'+S.tab+'.'+(S.tab===7?S.on||0:S.tab===6?S.fn||0:S.i[S.tab]);
-const unq=q=>{const m=/^6-([0-7])\.(\d+)$/.exec(q||'');return m?[+m[1],+m[2]]:[-1,0]};
-const asks=t=>[0,1,2,3,5,6,7].includes(t);
-const want=()=>{const t=S.tab,g=t===2||t===7&&S.own?.k==='w'?goal():null;return g?pairTxt(g.x,g.y):t===0||t===1||t===3?right():t===5?(says[S.i[5]].ok?'同意':'不同意'):t===7&&S.own&&S.own.k!=='t'&&S.own.k!=='e'?ownAns(S.own):''};
+const unq=q=>{const m=/^6-([0-9])\.(\d+)$/.exec(q||'');return m?[+m[1],+m[2]]:[-1,0]};
+const asks=t=>t===AT||[0,1,2,3,5,6,7].includes(t);
+const want=()=>{if(S.tab===AT)return AV.want();const t=S.tab,g=t===2||t===7&&S.own?.k==='w'?goal():null;return g?pairTxt(g.x,g.y):t===0||t===1||t===3?right():t===5?(says[S.i[5]].ok?'同意':'不同意'):t===7&&S.own&&S.own.k!=='t'&&S.own.k!=='e'?ownAns(S.own):''};
 const canAsk=()=>asks(S.tab)&&(S.tab!==6||S.free)&&(S.tab!==7||S.own&&S.own.k!=='e');
 const pack=q=>{if(q.k!=='t'&&q.k!=='w')return'§'+JSON.stringify(q);const o=q.k==='t'?{k:'t',t:q.t}:{k:'w',t:q.t,w:q.w.map(v=>v.slice(0,8)),e:q.e};let s='§'+JSON.stringify(o);while(s.length>198&&o.t.length>12){o.t=o.t.slice(0,-6)+'…';o.t=o.t.replace(/…+$/,'…');s='§'+JSON.stringify(o)}return s};
 const sendText=()=>S.tab===6?S.free||'':S.tab===7&&canAsk()?pack(S.own):'';
 const readOwn=t=>{try{const q=JSON.parse(t.slice(1));if(q.k==='t')return typeof q.t==='string'?{k:'t',t:q.t}:null;if(q.k==='w'&&(typeof q.t!=='string'||!Array.isArray(q.w)||q.w.length!==4||!q.w.every(v=>typeof v==='string'&&!/[<>&"]/.test(v))))return null;if(!Array.isArray(q.e)||!q.e.every(e=>typeof e==='string'&&/^[\dxy+\-*\/().=又]{3,80}$/.test(e)&&eqn(e)))return null;if(q.k==='w'&&q.e.length===2)return{k:'w',t:q.t,w:q.w,e:q.e};if(q.k==='s'&&q.e.length===2)return{k:'s',e:q.e,how:q.how};if(q.k==='o'&&/^[xy]$/.test(q.v))return{k:'o',v:q.v,e:[q.e[0]]}}catch{}return null};
 const lab=(t,v)=>v;
-const full=(q,text)=>{const[t,i]=unq(q);if(t<0)return'';if(t===6)return text||'';if(t===7){const o=/^§/.test(text||'')&&readOwn(text);return o?'老師出題：'+plain(ownAsk(o)):''}if(!(i<lens[t]))return'';return names[t]+' '+(i+1)+'：'+plain(askOf(t,i))};
+const full=(q,text)=>{const[t,i]=unq(q);if(t<0)return'';if(t===AT&&ADV[i])return names[t]+' '+(i+1)+'：'+ADT(i);if(t===6)return text||'';if(t===7){const o=/^§/.test(text||'')&&readOwn(text);return o?'老師出題：'+plain(ownAsk(o)):''}if(!(i<lens[t]))return'';return names[t]+' '+(i+1)+'：'+plain(askOf(t,i))};
 let sent='',busy=false;
 async function push(){if(!L.on||busy||PREV)return;const o={s:L.s,q:canAsk()?qid():S.tab+'-x',ans:want(),text:sendText(),rev:shown,title:canAsk()?full(qid(),sendText()):''},j=JSON.stringify([o,end]);o.left=end?Math.max(0,end-Date.now()):0;
   if(j===sent)return;busy=true;const r=await call({a:'set',key:L.key,...o},3);busy=false;L.bad=!!r.err;if(r.ok){sent=j;push()}live()}
@@ -1200,16 +1246,18 @@ $('dlg').addEventListener('submit',async e=>{e.preventDefault();const key=$('pw'
 let mine='',draft='',myNo=0,cur=null;
 const dev=()=>{let d;try{d=localStorage.getItem('leoDev');if(!d){d=Math.random().toString(36).slice(2,12);localStorage.setItem('leoDev',d)}}catch{}return d||(window.leoDev||=Math.random().toString(36).slice(2,12))};
 async function submit(){const t=S.tab;if(shown)return;let v;
+  if(t===AT){v=AV.read();if(!v){$('say').textContent=AV.need();return}}else{
   if(t===0)v=ans==null?'':LET[ans];else if(t===1)v=Array.isArray(ans)&&ans.length===2?[...ans].sort().map(z=>LET[z]).join('、'):'';else if(t===3)v=ans==null?'':FITS[ans];else if(t===5)v=ans==null?'':['同意','不同意'][ans];else if(t===6||t===7&&S.own.k==='t')v=draft.trim();
   else if(t===7&&S.own.k==='o'){const n=num(inp[0]);v=n?S.own.v+'＝'+f(n):''}else{const p=typed();v=p?pairTxt(...p):''}
   if(!v){$('say').textContent=t===1?'要選兩張卡片。':t===0||t===3||t===5?'先選一個答案。':t===6||t===7&&S.own.k==='t'?'先寫下你的答案。':'請填數字，例如 3、-2、1.5 或 1/2。';return}
+  }
   const q=cur;$('check').disabled=true;$('say').textContent='送出中…';const r=await call({a:'ans',c:ROOM,s:L.s,q,no:myNo,id:dev(),v},4);$('check').disabled=false;if(q!==cur)return;
   if(r.ok){mine=v;leo('cheer');$('say').innerHTML=`<b class="cx">已送出：${pretty(esc(v))}</b><br>公布答案前都可以改。`}
   else{leo('oops');$('say').textContent=r.err==='closed'?'這一題已經結束了。':'沒有送出，請再按一次。'}}
 async function follow(){if(!document.hidden||!cur){const r=await call({a:'state',c:ROOM});
   if(r.err)$('say').textContent='連線不穩，正在重試…';
-  else{if($('say').textContent.startsWith('連線不穩'))$('say').innerHTML=msg||(mine?`<b class="cx">已送出：${pretty(esc(mine))}</b>`:'');const id=r.q+'|'+r.s+'|'+r.text,own=/^§/.test(r.text)?readOwn(r.text):null,[t,i]=unq(r.q),ok=r.s&&asks(t)&&(t===7?!!own:t>5||i<lens[t]);
-    const newQ=cur!==r.q;if(cur!==r.q||L.s!==r.s||L.raw!==r.text){cur=r.q;L.raw=r.text;L.s=r.s;mine='';draft='';inp=['',''];ans=null;shown=false;msg='';S.tab=ok?t:0;if(ok&&t<6)S.i[t]=i;S.free=r.text;S.own=own;S.on=i;L.wait=!ok;L.off=!r.s;panel();draw()}
+  else{if($('say').textContent.startsWith('連線不穩'))$('say').innerHTML=msg||(mine?`<b class="cx">已送出：${pretty(esc(mine))}</b>`:'');const id=r.q+'|'+r.s+'|'+r.text,own=/^§/.test(r.text)?readOwn(r.text):null,[t,i]=unq(r.q),ok=r.s&&asks(t)&&(t===7?!!own:t>5&&t!==AT||i<lens[t]);
+    const newQ=cur!==r.q;if(newQ)AV.reset();if(cur!==r.q||L.s!==r.s||L.raw!==r.text){cur=r.q;L.raw=r.text;L.s=r.s;mine='';draft='';inp=['',''];ans=null;shown=false;msg='';S.tab=ok?t:0;if(ok&&(t<6||t===AT))S.i[t]=i;S.free=r.text;S.own=own;S.on=i;L.wait=!ok;L.off=!r.s;panel();draw()}
     if(r.left>0){const u=Date.now()+r.left;if(Math.abs(u-end)>1500)showClock(u)}else if(clock&&end-Date.now()>1500)stopClock();else if(!clock&&!$('clock').hidden&&newQ)stopClock();
     if(ok&&r.rev!==shown){shown=r.rev;if(shown){const w=want(),good=mine&&mine===w;if(t===7&&!w)msg='聽老師說明。';else if(t!==6)msg=(mine?good?'<b class="cx">答對了，好棒！</b><br>':`<b class="cr">你的答案是 ${pretty(esc(mine))}。</b><br>`:'')+`答案是 ${pretty(esc(w))}。<br>`+(t===7?pretty(esc(ownWhy(own))):t===5?says[i].w:say1());if(mine&&t!==6&&want())leo(good?'cheer':'oops')}else msg='';panel();draw()}}}
   setTimeout(follow,2600+Math.random()*900)}
@@ -1363,8 +1411,8 @@ const GG=(()=>{
 
 const start=d=>{let o=d&&d.S;try{o=o||JSON.parse(localStorage.getItem('yingyong1'))}catch{}
   if(!o)try{const z=JSON.parse(localStorage.getItem('zuobiao1'));if(z)for(const k of['vname','rate','vol','plan','mic'])if(z[k]!==undefined)S[k]=z[k]}catch{}
-  if(o&&o.i)S={...S,...o};if(S.own?.k==='e')S.own=null;for(const k of[0,1,2,3,5])S.i[k]=Math.max(0,Math.min(lens[k]-1,S.i[k]|0));while(S.i.length<8)S.i.push(0);S.cnt=Math.max(S.cnt||0,S.fn||0,S.on||0);const k=kept('leoLive13');if(S.sec){$('tmin').value=Math.floor(S.sec/60);$('tsec').value=S.sec%60}if(ready&&k&&k.key)Object.assign(L,{on:true,c:k.c||1,s:k.s,key:k.key});if(!S.lock)S.lock=newLock();if(d&&d.max)$('max').value=d.max;teams();fresh()};
-if(STU)student();else if(TEA)teacher();else if(PLAY){window.PL={S,$,lens,names,fresh,leo,submit,full,plain:plain,base:'../',v:null,get shown(){return shown}};for(const n of['leo','play']){const z=document.createElement('script');z.async=false;z.src='../math/'+n+'.js?4';document.body.append(z)}}else{start({});sameVoice();best=S.plan||0;poll();if(S.mic&&SR)startMic();else mic();if(S.mic&&navigator.userActivation&&!navigator.userActivation.hasBeenActive){waiting='好，聲音開了。';badge()}}
+  if(o&&o.i)S={...S,...o};if(S.own?.k==='e')S.own=null;for(const k of[0,1,2,3,5])S.i[k]=Math.max(0,Math.min(lens[k]-1,S.i[k]|0));while(S.i.length<=AT)S.i.push(0);S.i[AT]=Math.max(0,Math.min(ADV.length-1,S.i[AT]|0));S.cnt=Math.max(S.cnt||0,S.fn||0,S.on||0);const k=kept('leoLive13');if(S.sec){$('tmin').value=Math.floor(S.sec/60);$('tsec').value=S.sec%60}if(ready&&k&&k.key)Object.assign(L,{on:true,c:k.c||1,s:k.s,key:k.key});if(!S.lock)S.lock=newLock();if(d&&d.max)$('max').value=d.max;teams();fresh()};
+if(STU)student();else if(TEA)teacher();else if(PLAY){window.PL={adv:AT,S,$,lens,names,fresh,leo,submit,full,plain:plain,base:'../',v:null,get shown(){return shown}};for(const n of['leo','play']){const z=document.createElement('script');z.async=false;z.src='../math/'+n+'.js?5';document.body.append(z)}}else{start({});sameVoice();best=S.plan||0;poll();if(S.mic&&SR)startMic();else mic();if(S.mic&&navigator.userActivation&&!navigator.userActivation.hasBeenActive){waiting='好，聲音開了。';badge()}}
 }
 </script>
 <!--小黑板--><script>
