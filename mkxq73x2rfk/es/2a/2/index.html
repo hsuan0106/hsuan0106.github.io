@@ -368,7 +368,7 @@ demo:[["t1=Text(\"  47\",(0,2))","把 47 寫上面。"],["t2=Text(\"+ 35\",(0,1)
 
 /* ===== 把單元資料組起來：每個分頁 20 題 ===== */
 const SIG=it=>JSON.stringify([it.p,it.big,it.bigH,it.q,it.o&&it.o.slice().sort(),it.a]);
-const acts=ACTS.map((A0,i)=>{const q=[],seen=new Set();for(let s=1;q.length<20&&s<1500;s++){let it=null;try{it=T.g({a:i,s})}catch{it=null}if(!it)continue;const k=SIG(it);if(seen.has(k))continue;seen.add(k);q.push({k:'g',a:i,s})}return{n:A0.n,r:A0.r,q}});
+const acts=ACTS.map((A0,i)=>{const q=[],seen=new Set();for(let s=1;q.length<80&&s<4000;s++){let it=null;try{it=T.g({a:i,s})}catch{it=null}if(!it)continue;const k=SIG(it);if(seen.has(k))continue;seen.add(k);q.push({k:'g',a:i,s})}return{n:A0.n,r:A0.r,q}});
 const O={n:META.n,p:'',vol:META.vol,name:META.name,h1:META.h1||META.name,key:META.key,live:META.key+'L',dec:!!META.dec,
 ex:META.ex,askEx:META.askEx,acts,says:META.says,
 build:q=>T[q.k](q),
@@ -378,6 +378,42 @@ asks:[...(META.asks||[]),'你出一題',...ACTS.map(a=>'出一題'+a.n),'我要�
 know:META.know,faq:META.faq,jokes:META.jokes,topic:META.name,topic2:META.topic2,hello:META.hello,cheer:META.cheer,teach:META.teach,cmd:META.cmd||'「你出一題」「出一題'+ACTS[0].n+'」',
 words:META.words,keys:META.keys||/加|減|乘|除/,demo:META.demo};
 return O})();
+/* ===== 題目排序：先放跟課本一樣的基本題，再慢慢變難；相鄰的題目不要太像 ===== */
+(()=>{const bd=q=>{try{return q.k?U.build(q):q}catch{return null}};
+  const txt=it=>{let s=[it.p,it.big,it.bigH,it.e,it.q,it.o&&it.o.slice().sort().join('｜')].filter(Boolean).join(' ');s=String(s).replace(/<[^>]*>/g,' ').replace(/([●★▲◆■♥○□△])\1*/g,m=>' '+m.length+' ');return s};
+  const feat=(q,j)=>{const it=bd(q);if(!it)return null;const t=txt(it),ns=(t.match(/\d+(?:\.\d+)?/g)||[]).map(Number),a=it.kind==='c'&&it.o?String(it.o[it.a]):JSON.stringify(it.a);
+    return{q,j,tpl:t.replace(/\d+(?:\.\d+)?/g,'#').replace(/\s+/g,''),ns,nk:ns.slice().sort((x,y)=>x-y).join(','),a,d:ns.reduce((s,n)=>s+Math.log10(n+1),0)+ns.length*.4+t.length/400}};
+  U.acts.forEach(A=>{const fx=A.fx|0,want=Math.min(20,A.q.length);if(A.q.length<=fx)return;
+    const F=A.q.map(feat),keep=F.slice(0,fx).filter(Boolean),pool=F.slice(fx).filter(Boolean);
+    const seenNk=new Set(keep.map(f=>f.tpl+'|'+f.nk)),P=pool.filter(f=>{const k=f.tpl+'|'+f.nk;if(seenNk.has(k))return false;seenNk.add(k);return true});
+    const rk=new Map([...P].sort((x,y)=>x.d-y.d||x.j-y.j).map((f,i)=>[f,P.length>1?i/(P.length-1):0]));
+    const out=[...keep],used=new Set(),m=want-out.length;
+    for(let k=0;k<m&&used.size<P.length;k++){const target=m>1?k/(m-1):0,last=out.slice(-4);let best=null,bc=1e9;
+      for(const c of P){if(used.has(c))continue;let cost=Math.abs(rk.get(c)-target)*2.5;if(out.some(o=>o.a===c.a))cost+=2;const pv=out[out.length-1];
+        if(pv&&pv.tpl===c.tpl)cost+=k<3?0:3.5;for(const o of last){if(o.a===c.a)cost+=1.5;if(o.tpl===c.tpl)cost+=.6;const sh=c.ns.filter(n=>o.ns.includes(n)).length;cost+=sh*1.2}
+        if(cost<bc){bc=cost;best=c}}
+      used.add(best);out.push(best)}
+    if(out.length<want){const rest=pool.filter(f=>!out.includes(f));while(out.length<want&&rest.length){const pv=out[out.length-1];let i=rest.findIndex(f=>!pv||f.tpl!==pv.tpl||f.a!==pv.a);if(i<0)i=0;out.push(rest.splice(i,1)[0])}}
+    A.q=out.slice(0,want).map(f=>f.q)})})();
+/* ===== 換題型：前 5 題用原本（跟課本一樣）的問法，後面穿插選選看、對不對、填 □ ===== */
+(()=>{let sd=1;const rn=()=>(sd=sd*16807%2147483647)/2147483647,pick=a=>a[Math.floor(rn()*a.length)];
+  const bd=q=>{try{return q.k?U.build(q):{...q}}catch{return null}};
+  const isInt=s=>/^\d+$/.test(String(s));
+  const near=x=>{const c=[x+1,x-1,x+10,x-10,x+2,x-2,...(x>=12&&x<=98&&x%10?[+String(x).split('').reverse().join('')]:[])].filter(v=>v>=0&&v!==x);const out=[];while(out.length<2){const v=pick(c);if(!out.includes(v))out.push(v)}return out};
+  const uu=it=>it.u?' '+it.u:'';
+  const choice=it=>{const x=+it.a[0],o=[x,...near(x)],ord=[0,1,2].sort(()=>rn()-.5);return{...it,kind:'c',in:undefined,u:undefined,o:ord.map(i=>o[i]+uu(it)),a:ord.indexOf(0),q:it.q==='算算看，答案是多少？'?'答案是哪一個？':it.q}};
+  const yn=it=>{const x=+it.a[0],ok=rn()<.5,v=ok?x:near(x)[0],w=ok?'對':'不對';const plain=it.q==='算算看，答案是多少？',calc=plain&&!it.bigH;return{...it,kind:'c',in:undefined,u:undefined,big:calc?`${it.big}＝${v}`:it.big,q:calc?'這樣算對不對？':`${plain?'':it.q||''}有人說答案是 ${v}${uu(it)}，對不對？`,o:['對','不對'],a:ok?0:1,st:[...(it.st||[]),`答案是 ${x}${uu(it)}，所以[[${w}]]`],say:`${it.say||''}所以${calc?'這樣算':'說 '+v+uu(it)} 是${w}的。`}};
+  const OPS={'＋':'+','−':'-','×':'*','÷':'@','（':'(','）':')','(':'(',')':')'};
+  const miss=it=>{if(typeof VA!=='function'||!it.big||/[.\/^a-zA-Z□]/.test(it.big)||!isInt(it.a[0]))return null;const b=String(it.big);if(!/^[\d＋−×÷（）()\s]+$/.test(b))return null;
+    const nums=[...b.matchAll(/\d+/g)];if(nums.length<2)return null;const m=pick(nums),v=m[0];if(+v===0||+it.a[0]===0)return null;
+    const shown=b.slice(0,m.index)+'□'+b.slice(m.index+v.length);
+    let e=b.replace(/[＋−×÷（）()]/g,c=>OPS[c]);try{if(VA(e).a[0]!==it.a[0])return null}catch{return null}
+    return{kind:'n',big:`${shown}＝${it.a[0]}`,q:'□ 裡面是多少？',in:['□＝'],a:[v],st:[`把 ${v} 放進 □ 試試看：${b}＝${it.a[0]}`,`□＝[[${v}]]`],say:`□ 裡面是 ${v}，因為 ${b} 等於 ${it.a[0]}。`,hint:'想一想：□ 換成哪個數，算出來才會一樣？'}};
+  U.acts.forEach((A,t)=>{sd=1000+t*7919;const keep=A.fx|0,L=A.q.map(bd);
+    const plan=['o','c','o','y','m','o','c','y','o','m','c','o','y','m','o'];let p=0;
+    A.q=A.q.map((q,i)=>{const it=L[i];if(i<Math.max(5,keep)||!it||it.kind!=='n'||!it.a||it.a.length!==1||!isInt(it.a[0])||(it.in&&it.in.length>1))return q;
+      const f=plan[p++%plan.length];let z=null;if(f==='c')z=choice(it);else if(f==='y')z=yn(it);else if(f==='m')z=miss(it)||choice(it);
+      return z?(({k,...r})=>r)(z):q})})})();
 /* ===== 題目從單元資料來 ===== */
 const says=U.says.map(([t,ok,w])=>({t,ok,w}));
 const names=[...U.acts.map(a=>a.n),'判斷說法','問問大家','老師出題'];
@@ -1252,7 +1288,7 @@ const GG=(()=>{
 
 const start=d=>{let o=d&&d.S;try{o=o||JSON.parse(localStorage.getItem(U.key))}catch{}
   if(!o)try{const z=JSON.parse(localStorage.getItem('lianli1')||localStorage.getItem('zuobiao1'));if(z)for(const k of['vname','rate','vol','plan','mic'])if(z[k]!==undefined)S[k]=z[k]}catch{}
-  if(o&&o.i)S={...S,...o};for(const k of[0,1,2,3,4,5])S.i[k]=Math.max(0,Math.min(lens[k]-1,S.i[k]|0));while(S.i.length<8)S.i.push(0);S.cnt=Math.max(S.cnt||0,S.fn||0,S.on||0);const k=kept('leoLiveA13');if(S.sec){$('tmin').value=Math.floor(S.sec/60);$('tsec').value=S.sec%60}if(ready&&k&&k.key)Object.assign(L,{on:true,c:k.c||1,s:k.s,key:k.key});if(d&&d.max)$('max').value=d.max;teams();fresh()};
+  if(o&&o.i)S={...S,...o};if(!(d&&d.S)){S.tab=0;S.i=[0,0,0,0,0,0,0,0]}/* 重新整理就回到第一題 */for(const k of[0,1,2,3,4,5])S.i[k]=Math.max(0,Math.min(lens[k]-1,S.i[k]|0));while(S.i.length<8)S.i.push(0);S.cnt=Math.max(S.cnt||0,S.fn||0,S.on||0);const k=kept('leoLiveA13');if(S.sec){$('tmin').value=Math.floor(S.sec/60);$('tsec').value=S.sec%60}if(ready&&k&&k.key)Object.assign(L,{on:true,c:k.c||1,s:k.s,key:k.key});if(d&&d.max)$('max').value=d.max;teams();fresh()};
 if(STU)student();else if(TEA)teacher();else if(PLAY){window.PL={S,$,lens,names,fresh,leo,submit,full,plain:plain,base:'../../',v:null,get shown(){return shown}};for(const n of['leo','play']){const z=document.createElement('script');z.async=false;z.src='../../math/'+n+'.js?4';document.body.append(z)}}else{start({});sameVoice();best=S.plan||0;poll();if(S.mic&&SR)startMic();else mic();if(S.mic&&navigator.userActivation&&!navigator.userActivation.hasBeenActive){waiting='好，聲音開了。';badge()}}
 }
 </script>
